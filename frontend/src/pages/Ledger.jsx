@@ -170,11 +170,11 @@ export default function Ledger() {
   };
 
   return (
-    <div className="p-8 max-w-[1600px]" data-testid="ledger-page">
-      <div className="flex items-end justify-between mb-6">
+    <div className="p-4 sm:p-8 max-w-[1600px]" data-testid="ledger-page">
+      <div className="flex flex-wrap items-end justify-between gap-3 mb-6">
         <div>
           <div className="overline">Transactions</div>
-          <h1 className="font-display font-bold text-4xl tracking-tight leading-none mt-2">Ledger</h1>
+          <h1 className="font-display font-bold text-3xl sm:text-4xl tracking-tight leading-none mt-2">Ledger</h1>
         </div>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -259,8 +259,8 @@ export default function Ledger() {
         <div className="ml-auto text-xs overline">{rows.length} rows</div>
       </div>
 
-      {/* Table */}
-      <div className="border border-[var(--border)] overflow-x-auto">
+      {/* Table - desktop */}
+      <div className="hidden md:block border border-[var(--border)] overflow-x-auto">
         <table className="w-full ledger-table">
           <thead>
             <tr>
@@ -362,6 +362,88 @@ export default function Ledger() {
             ))}
           </tbody>
         </table>
+      </div>
+
+      {/* Mobile card list */}
+      <div className="md:hidden space-y-2" data-testid="ledger-mobile-list">
+        {loading && (
+          <div className="border border-[var(--border)] p-6 text-center text-[var(--text-secondary)] text-sm">Loading…</div>
+        )}
+        {!loading && rows.length === 0 && (
+          <div className="border border-[var(--border)] p-8 text-center text-[var(--text-secondary)] text-sm">
+            No transactions. Import a CSV to get started.
+          </div>
+        )}
+        {rows.map((r) => (
+          <div
+            key={r.id}
+            className={`border border-[var(--border)] p-3 ${selectedIds.has(r.id) ? "bg-[var(--surface)] border-[var(--primary)]" : "bg-white"}`}
+            data-testid={`txn-card-${r.id}`}
+          >
+            <div className="flex items-start gap-3">
+              <Checkbox
+                checked={selectedIds.has(r.id)}
+                onCheckedChange={() => toggleRow(r.id)}
+                data-testid={`row-checkbox-mobile-${r.id}`}
+                className="mt-1"
+              />
+              <div className="flex-1 min-w-0">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="text-sm font-medium truncate">{r.description}</div>
+                  <div className={`font-mono-num text-sm whitespace-nowrap ${r.amount >= 0 ? "num-positive" : "num-negative"}`}>
+                    {fmt(r.amount)}
+                  </div>
+                </div>
+                <div className="text-xs text-[var(--text-secondary)] font-mono-num mt-0.5">{r.date}</div>
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  <Select value={r.category} onValueChange={(v) => updateRow(r.id, { category: v })}>
+                    <SelectTrigger className="rounded-none h-7 px-2 border-[var(--border)] w-auto" data-testid={`category-select-mobile-${r.id}`}>
+                      <CategoryChip cat={r.category} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {CATS.map((c) => <SelectItem key={c} value={c}>{c.replace("_", " ")}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                  {r.receipt_id ? (
+                    <button
+                      onClick={() => openReceipt(r.receipt_id)}
+                      className="text-xs text-[var(--primary)] flex items-center gap-1"
+                    >
+                      <Paperclip size={12} /> View receipt
+                    </button>
+                  ) : (
+                    <>
+                      <input
+                        type="file"
+                        accept="image/*,application/pdf"
+                        ref={(el) => (fileInputs.current[`m_${r.id}`] = el)}
+                        className="hidden"
+                        onChange={(e) => e.target.files?.[0] && uploadReceipt(r.id, e.target.files[0])}
+                      />
+                      <button
+                        onClick={() => fileInputs.current[`m_${r.id}`]?.click()}
+                        className="text-xs text-[var(--text-secondary)] flex items-center gap-1"
+                      >
+                        <Paperclip size={12} /> Attach
+                      </button>
+                    </>
+                  )}
+                  <button onClick={() => deleteRow(r.id)} className="ml-auto text-[var(--text-secondary)]" data-testid={`delete-txn-mobile-${r.id}`}>
+                    <Trash size={14} />
+                  </button>
+                </div>
+                <Input
+                  defaultValue={r.comment || ""}
+                  placeholder="Add note…"
+                  className="rounded-none h-8 text-xs mt-2"
+                  onBlur={(e) => {
+                    if ((r.comment || "") !== e.target.value) updateRow(r.id, { comment: e.target.value });
+                  }}
+                />
+              </div>
+            </div>
+          </div>
+        ))}
       </div>
 
       {/* Lightbox */}

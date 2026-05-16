@@ -1,0 +1,50 @@
+{
+  "summary": "Iteration 4 testing of Smeagy Ledger (CSV bug fix + Reports + 3-tier Stripe + mobile UX + Email date range). Backend: 12/12 passed (test_smeagy_v4.py) including user's real 453-row CSV import (453/453, 0 skipped) with bank_category_col=Category mapping, parens-negative parsing, 'PENDING - MM/DD/YYYY' date prefix stripping, skip_reasons/skip_samples breakdown, 3-tier plans catalog + checkout (annual $90 / 365d, six_month $45 / 180d), report schedules CRUD + /run with real Resend delivery to nicesmeagol@gmail.com (last_status='sent'), Free-user run records last_status='skipped_not_pro', cross-user isolation enforced via 404. APScheduler 'Reports scheduler started (daily 06:00 UTC).' confirmed in backend.err.log. Frontend: Billing 3-plan cards render with savings badges and are clickable; Reports page creates/toggles/deletes schedules; Layout mobile drawer + hamburger work at 390px; Ledger mobile card list renders 460 cards at 390px; EmailReportDialog preset selector defaults to 'Last month' and lists all required presets (This month, Last 3 months, YTD, All time, Custom). One concrete frontend UI gap discovered.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {
+        "component": "Upload.jsx",
+        "issue": "Bank-category column Select is NOT rendered in the mapping step. The state field mapping.bank_category_col exists and is auto-guessed from the 'Category' column (line 38) and is sent in FormData when set (lines 59-61), but there is NO <Select data-testid='map-bank_category_col'> in JSX. Iteration-4 spec explicitly requires: 'new optional Bank category column selector after main 3 columns; None option preserves built-in rules; auto-guesses Category column'. Users cannot change the auto-guess or set it to None.",
+        "selector": "[data-testid='map-bank_category_col'] (missing)",
+        "priority": "HIGH"
+      }
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_smeagy_v4.py",
+    "/app/test_reports/pytest/pytest_results_v4.xml"
+  ],
+  "action_items": [
+    "Add a 4th <Select> in Upload.jsx step-2 mapping grid for `bank_category_col` with options: '— None —' (sentinel) + each CSV column. Default to mapping.bank_category_col (auto-guessed). When 'None' chosen, clear mapping.bank_category_col so the form field is omitted (built-in suggest_category runs as before). Use data-testid='map-bank_category_col' for testability."
+  ],
+  "critical_code_review_comments": [
+    "Upload.jsx: missing UI control for bank_category_col (see frontend issue). The auto-guess can be wrong for non-'Category' bank labels, so a visible override is required.",
+    "reports.py /run endpoint returns 200 + body {ok:false, error:'not_pro'|<resend error>} even when send failed. Consider returning HTTP 502 (or 402 for not_pro) so the UI can branch on status code rather than parsing body — current EmailReportDialog uses status-code-based branching; Reports.runNow should too.",
+    "reports.py PERIODS is defined twice as concept (constant + Pydantic-free validation in /create and /update). Switch to a typed Literal['last_month','month_to_date','year_to_date'] on ScheduleIn.period so OpenAPI/422 handles invalid values uniformly (currently test_schedule_invalid_period_rejected accepts either 400 or 422 because some paths raise HTTPException(400) and others would 422).",
+    "subscription.py PLANS hard-codes 30-day month for monthly_equiv math; 6mo (180/30=6) and annual (365/30≈12.17) → annual savings_pct ends up using 12.17×$9=$109.5 baseline, which is fine but slightly inflates 'savings'. Consider using 6 and 12 months exactly for marketing math (or document the choice).",
+    "server.py csv_import: when bank_category_col is provided but map_bank_category returns falsy, code falls through to suggest_category — good. But response doesn't tell the user how many rows got a bank-mapped category vs auto-suggested; consider exposing counters like {bank_mapped:N, auto_suggested:M} for transparency on the import-success card.",
+    "Layout.jsx renders two #close-sidebar buttons (one inside the inline desktop sidebar md:flex and one inside the mobile drawer). Test selector returned 2 elements. Consider scoping the desktop one to md:hidden or aria-hidden so screen readers/tests don't see both.",
+    "EmailReportDialog: preset dropdown options come from a static array but the resulting from_/to_date are computed in the dialog (per iter-4 spec). Verify timezone — currently computed via local-date math which can drift the boundary on the user's last day of month if they're in a non-UTC tz; for P&L reports, consider UTC.",
+    "reports.py _daily_runner: when day_of_month exceeds month length, candidate_doms = {today_dom} | range(today_dom+1, 32) only triggers on the LAST day of the month if today_dom == days_in_month. If today is the 28th in a 28-day February, schedules with day=29..31 will fire (correct). But if today is the 30th in a 30-day month and schedules want day=31, those will only fire today (since today_dom != days_in_month=30). Wait — today_dom=30 == days_in_month=30 here so it DOES fire. Logic seems correct; document with a comment for clarity.",
+    "server.py _DATE_PREFIX_RE: regex allows 'A-Z _-{2,20}' which is reasonable but if a bank ever writes 'Pending - 05/16/2026' (lowercase) the IGNORECASE flag handles it; good. Consider also stripping a trailing 'POSTED'/'CLEARED' suffix in description column some banks use."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_smeagy_v4.py"
+  ],
+  "success_rate": {
+    "backend": "100% (12/12)",
+    "frontend": "~90% — all flows verified except the missing bank_category_col Select in Upload.jsx"
+  },
+  "test_credentials": "demo@example.com / demo1234 (user_id=user_dd4991ae1ae8, Pro re-asserted via mongo upsert in subscriptions). Resend verified recipient: nicesmeagol@gmail.com. Free user fixture creates fresh TEST_v4_* registrations.",
+  "seed_data_creation": "test_smeagy_v4.py rewrites demo user's transactions in test_userdata_csv_imports_all_rows (453 rows from /tmp/userdata.csv) and adds 4 rows in test_parens_negative_and_bad_rows_produce_skip_reasons + 3 rows in test_bank_category_col_maps. After the run, demo user has ~460 transactions visible in Ledger UI (confirmed via screenshot showing '460 rows').",
+  "retest_needed": true,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Run with: `export $(grep -v '^#' /app/frontend/.env | xargs) && export $(grep -v '^#' /app/backend/.env | xargs) && cd /app/backend && pytest tests/test_smeagy_v4.py -v`. The test_run_now_pro_verified_recipient_succeeds test really sends a Resend email each run — gate it with an env flag for CI if cost matters. The frontend bank_category_col selector gap is the only blocker for the iter-4 'Frontend Upload page: new optional Bank category column selector' acceptance criterion; backend already supports the form field and tests pass against it.",
+  "rca of the issue": "Bug: Upload.jsx step-2 mapping shows 3 hardcoded selects (date_col, description_col, amount_col) and never renders a 4th for bank_category_col. Reproduction: log in as demo, go to /upload, pick /tmp/userdata.csv → step 2 shows only 3 selects. Inspect mapping state in React DevTools: bank_category_col='Category' is set (auto-guess), so the field IS sent on Import — but the user can't change or disable it. Mitigation: insert a 4th column in the grid (or a separate row labeled 'Optional: bank category column') with a Select whose items are [{value:'__NONE__', label:'— None (use built-in rules) —'}, ...preview.columns]. On change, when value==='__NONE__' setMapping({...mapping, bank_category_col:''}) so the FormData branch at line 59 (`if (mapping.bank_category_col)`) skips appending it. Default selected value should be the auto-guess (already in state). Add data-testid='map-bank_category_col' for regression test pickup."
+}

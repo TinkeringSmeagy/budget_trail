@@ -40,29 +40,54 @@ async def email_pl_report(body: EmailPLRequest, request: Request):
     """Generate P&L PDF and email it via Resend. Pro-only."""
     user = await require_pro(request)
 
+    if not body.to:
+        raise HTTPException(400, "At least one recipient required")
+
+    pdf_bytes = await build_pl_pdf(user, body.from_, body.to_date)
+    result = await send_pdf_email(
+        user=user,
+        to=[str(x) for x in body.to],
+        cc=[str(x) for x in (body.cc or [])] or None,
+        subject=body.subject,
+        note=body.note,
+        pdf_bytes=pdf_bytes,
+        from_iso=body.from_,
+        to_iso=body.to_date,
+        kind="pl_pdf",
+    )
+    return result
+
+
+async def send_pdf_email(
+    *,
+    user: dict,
+    to: List[str],
+    cc: Optional[List[str]],
+    subject: Optional[str],
+    note: Optional[str],
+    pdf_bytes: bytes,
+    from_iso: Optional[str],
+    to_iso: Optional[str],
+    kind: str,
+) -> dict:
+    """Send a generated PDF as an email attachment via Resend. Reusable by /api/email/pl-report and the scheduler."""
     api_key = os.environ.get("RESEND_API_KEY")
     sender = os.environ.get("SENDER_EMAIL", "onboarding@resend.dev")
     if not api_key:
         raise HTTPException(500, "Email service not configured")
     resend.api_key = api_key
 
-    if not body.to:
-        raise HTTPException(400, "At least one recipient required")
-
-    # Build PDF
-    pdf_bytes = await build_pl_pdf(user, body.from_, body.to_date)
     pdf_b64 = base64.b64encode(pdf_bytes).decode("ascii")
 
     period = "All time"
-    if body.from_ or body.to_date:
-        period = f"{body.from_ or '…'} → {body.to_date or '…'}"
+    if from_iso or to_iso:
+        period = f"{from_iso or '…'} → {to_iso or '…'}"
     fname = f"smeagy-pl-{datetime.now().strftime('%Y%m%d')}.pdf"
-    subject = body.subject or f"Smeagy Ledger — Household P&L Statement ({period})"
+    subj = subject or f"Smeagy Ledger — Household P&L Statement ({period})"
 
     note_block = ""
-    if body.note:
-        # Basic HTML-escape for safety
-        safe = (body.note
+    if note:
+        safe = (note
                 .replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
                 .replace("\n", "<br>"))
         note_block = f'<tr><td style="padding:16px 0;border-top:1px solid #e5e7eb;color:#374151;font-size:14px;line-height:1.6">{safe}</td></tr>'
@@ -84,7 +109,6 @@ async def email_pl_report(body: EmailPLRequest, request: Request):
           {note_block}
           <tr><td style="padding:16px 32px 24px 32px;font-size:11px;color:#9ca3af;border-top:1px solid #e5e7eb">
             This email was sent on behalf of <b>{user['email']}</b> from Smeagy Ledger.
-            Figures are based on user-imported transaction data.
           </td></tr>
         </table>
       </td></tr>
@@ -93,18 +117,13 @@ async def email_pl_report(body: EmailPLRequest, request: Request):
 
     params = {
         "from": sender,
-        "to": [str(x) for x in body.to],
-        "subject": subject,
+        "to": to,
+        "subject": subj,
         "html": html,
-        "attachments": [
-            {
-                "filename": fname,
-                "content": pdf_b64,
-            }
-        ],
+        "attachments": [{"filename": fname, "content": pdf_b64}],
     }
-    if body.cc:
-        params["cc"] = [str(x) for x in body.cc]
+    if cc:
+        params["cc"] = cc
     if user.get("email"):
         params["reply_to"] = user["email"]
 
@@ -115,22 +134,16 @@ async def email_pl_report(body: EmailPLRequest, request: Request):
         raise HTTPException(502, f"Failed to send email: {e}")
 
     email_id = result.get("id") if isinstance(result, dict) else None
-
     await _db.email_log.insert_one({
         "user_id": user["user_id"],
         "email_id": email_id,
-        "to": [str(x) for x in body.to],
-        "cc": [str(x) for x in (body.cc or [])],
-        "subject": subject,
-        "kind": "pl_pdf",
-        "from_date": body.from_,
-        "to_date": body.to_date,
+        "to": to,
+        "cc": cc or [],
+        "subject": subj,
+        "kind": kind,
+        "from_date": from_iso,
+        "to_date": to_iso,
         "sent_at": datetime.now(timezone.utc).isoformat(),
     })
 
-    return {
-        "ok": True,
-        "email_id": email_id,
-        "to": [str(x) for x in body.to],
-        "cc": [str(x) for x in (body.cc or [])],
-    }
+    return {"ok": True, "email_id": email_id, "to": to, "cc": cc or []}

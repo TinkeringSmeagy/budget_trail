@@ -11,26 +11,48 @@ import { PaperPlaneTilt, X, Plus, BookmarkSimple } from "@phosphor-icons/react";
 /**
  * EmailReportDialog
  * Sends generated P&L PDF via Resend with user confirmation.
- * Pre-fills user's email; supports CC chips + saved contact picker.
+ * Includes period preset selector (default: Last month) and date inputs.
  */
-export default function EmailReportDialog({ open, onOpenChange, userEmail, fromDate, toDate }) {
+export default function EmailReportDialog({ open, onOpenChange, userEmail }) {
   const [to, setTo] = useState([]);
   const [cc, setCc] = useState([]);
   const [note, setNote] = useState("");
   const [contacts, setContacts] = useState([]);
   const [draftEmail, setDraftEmail] = useState("");
-  const [draftContext, setDraftContext] = useState("to"); // "to" | "cc"
+  const [draftContext, setDraftContext] = useState("to");
+  const [preset, setPreset] = useState("last_month");
+  const [range, setRange] = useState({ from: "", to: "" });
   const [sending, setSending] = useState(false);
+
+  // Compute date range for a preset
+  function presetRange(p) {
+    const today = new Date();
+    const y = today.getFullYear();
+    const m = today.getMonth();
+    const iso = (d) => d.toISOString().slice(0, 10);
+    if (p === "last_month") return { from: iso(new Date(y, m - 1, 1)), to: iso(new Date(y, m, 0)) };
+    if (p === "this_month") return { from: iso(new Date(y, m, 1)), to: iso(today) };
+    if (p === "ytd") return { from: `${y}-01-01`, to: iso(today) };
+    if (p === "last_3") return { from: iso(new Date(y, m - 2, 1)), to: iso(new Date(y, m + 1, 0)) };
+    if (p === "all") return { from: "", to: "" };
+    return { from: "", to: "" };
+  }
 
   useEffect(() => {
     if (!open) return;
-    // Default recipient = user's email
     setTo([userEmail].filter(Boolean));
     setCc([]);
     setNote("");
     setDraftEmail("");
+    setPreset("last_month");
+    setRange(presetRange("last_month"));
     api.get("/contacts").then(({ data }) => setContacts(data)).catch(() => setContacts([]));
   }, [open, userEmail]);
+
+  const applyPreset = (p) => {
+    setPreset(p);
+    if (p !== "custom") setRange(presetRange(p));
+  };
 
   const validEmail = (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
 
@@ -66,8 +88,8 @@ export default function EmailReportDialog({ open, onOpenChange, userEmail, fromD
         to,
         cc: cc.length ? cc : null,
         note: note || null,
-        from_: fromDate || null,
-        to_date: toDate || null,
+        from_: range.from || null,
+        to_date: range.to || null,
       };
       const { data } = await api.post("/email/pl-report", payload);
       toast.success(`Sent to ${data.to.length} recipient${data.to.length > 1 ? "s" : ""}`);
@@ -113,6 +135,38 @@ export default function EmailReportDialog({ open, onOpenChange, userEmail, fromD
         </DialogHeader>
 
         <div className="space-y-4 mt-2">
+          {/* Period */}
+          <div>
+            <div className="overline mb-1">Report period</div>
+            <div className="flex flex-wrap gap-2 items-center">
+              <select
+                value={preset}
+                onChange={(e) => applyPreset(e.target.value)}
+                className="border border-[var(--border)] text-xs px-2 h-9 rounded-none bg-white"
+                data-testid="email-preset"
+              >
+                <option value="last_month">Last month</option>
+                <option value="this_month">This month</option>
+                <option value="last_3">Last 3 months</option>
+                <option value="ytd">Year to date</option>
+                <option value="all">All time</option>
+                <option value="custom">Custom…</option>
+              </select>
+              {preset === "custom" && (
+                <>
+                  <Input type="date" className="rounded-none h-9 w-36" value={range.from} onChange={(e) => setRange({...range, from: e.target.value})} data-testid="email-from" />
+                  <span className="text-xs text-[var(--text-secondary)]">to</span>
+                  <Input type="date" className="rounded-none h-9 w-36" value={range.to} onChange={(e) => setRange({...range, to: e.target.value})} data-testid="email-to" />
+                </>
+              )}
+            </div>
+            {(range.from || range.to) && preset !== "custom" && (
+              <div className="text-xs text-[var(--text-secondary)] mt-1 font-mono-num">
+                {range.from || "…"} → {range.to || "…"}
+              </div>
+            )}
+          </div>
+
           {/* To */}
           <div>
             <div className="overline mb-1">To</div>

@@ -8,6 +8,69 @@ from typing import Iterable
 
 CATEGORIES = ["revenue", "fixed_cost", "discretionary", "asset", "uncategorized"]
 
+
+# Bank-provided category column → internal classification.
+# Used optionally during CSV import when the bank includes its own category column.
+BANK_CATEGORY_MAP = {
+    # Revenue / inflows
+    "deposits": "revenue",
+    "deposit": "revenue",
+    "income": "revenue",
+    "interest": "revenue",
+    "refund": "revenue",
+    "refunds": "revenue",
+    # Fixed
+    "loans": "fixed_cost",
+    "loan": "fixed_cost",
+    "mortgage": "fixed_cost",
+    "rent": "fixed_cost",
+    "utilities": "fixed_cost",
+    "insurance": "fixed_cost",
+    "subscriptions": "fixed_cost",
+    "subscription": "fixed_cost",
+    "phone": "fixed_cost",
+    "internet": "fixed_cost",
+    # Discretionary
+    "groceries": "discretionary",
+    "grocery": "discretionary",
+    "restaurants": "discretionary",
+    "dining": "discretionary",
+    "shopping": "discretionary",
+    "entertainment": "discretionary",
+    "gas": "discretionary",
+    "fuel": "discretionary",
+    "travel": "discretionary",
+    "home improvement": "discretionary",
+    "merchandise": "discretionary",
+    "personal care": "discretionary",
+    "auto": "discretionary",
+    "medical": "discretionary",
+    "fees": "discretionary",
+    "fee": "discretionary",
+    # Assets
+    "transfers": "asset",
+    "transfer": "asset",
+    "investments": "asset",
+    "investment": "asset",
+    "savings": "asset",
+    "atm withdrawal": "asset",
+}
+
+
+def map_bank_category(raw: str | None) -> str | None:
+    """Return internal category for a bank-provided category label, or None."""
+    if not raw:
+        return None
+    key = str(raw).strip().lower()
+    if not key or key in {"pending", "uncategorized", "other", "nan"}:
+        return None
+    if key in BANK_CATEGORY_MAP:
+        return BANK_CATEGORY_MAP[key]
+    # Try first-word match (e.g., "Groceries / Pharmacy" → Groceries)
+    first = key.split("/")[0].split(",")[0].strip()
+    return BANK_CATEGORY_MAP.get(first)
+
+
 # Built-in fallback rules (after user-defined rules)
 BUILTIN_RULES = [
     ("revenue", [

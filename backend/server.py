@@ -37,9 +37,10 @@ import exports as exports_module
 import rules as rules_module
 import contacts as contacts_module
 import email_service as email_module
+import reports as reports_module
 from encryption import encrypt_str, decrypt_str, encrypt_float, decrypt_float
 from storage import init_storage, put_object, get_object, APP_NAME
-from categorize import suggest_category, CATEGORIES
+from categorize import suggest_category, CATEGORIES, map_bank_category
 
 
 def _fingerprint(user_id: str, date_iso: str, desc: str, amount: float) -> str:
@@ -119,6 +120,7 @@ exports_module.attach_db(db)
 rules_module.attach_db(db)
 contacts_module.attach_db(db)
 email_module.attach_db(db)
+reports_module.attach_db(db)
 
 app = FastAPI(title="Smeagy Ledger")
 api = APIRouter(prefix="/api")
@@ -186,6 +188,7 @@ async def csv_import(
     date_col: str = Form(...),
     description_col: str = Form(...),
     amount_col: str = Form(...),
+    bank_category_col: Optional[str] = Form(None),
     user=Depends(get_user),
 ):
     raw = await file.read()
@@ -248,7 +251,12 @@ async def csv_import(
             duplicates += 1
             continue
         batch_fps.add(fp)
-        cat = suggest_category(desc, amt_parsed, user_rules=user_rules)
+        # Bank-provided category takes precedence when valid
+        cat = None
+        if bank_category_col and bank_category_col in df.columns:
+            cat = map_bank_category(row.get(bank_category_col))
+        if not cat:
+            cat = suggest_category(desc, amt_parsed, user_rules=user_rules)
         docs.append({
             "id": str(uuid.uuid4()),
             "user_id": user["user_id"],
@@ -533,6 +541,7 @@ app.include_router(exports_module.router)
 app.include_router(rules_module.router)
 app.include_router(contacts_module.router)
 app.include_router(email_module.router)
+app.include_router(reports_module.router)
 app.include_router(api)
 
 app.add_middleware(
@@ -562,6 +571,12 @@ async def startup():
     await db.subscriptions.create_index("user_id", unique=True)
     await db.contacts.create_index([("user_id", 1), ("email", 1)], unique=True)
     await db.email_log.create_index([("user_id", 1), ("sent_at", -1)])
+    await db.report_schedules.create_index([("user_id", 1), ("day_of_month", 1)])
+    # Start daily report scheduler
+    try:
+        reports_module.start_scheduler()
+    except Exception as e:
+        logger.warning(f"Scheduler start failed: {e}")
 
 
 @app.on_event("shutdown")

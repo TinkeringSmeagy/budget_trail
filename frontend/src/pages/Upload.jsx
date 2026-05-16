@@ -13,7 +13,7 @@ export default function Upload() {
   const fileRef = useRef(null);
   const [file, setFile] = useState(null);
   const [preview, setPreview] = useState(null); // {columns, sample, filename}
-  const [mapping, setMapping] = useState({ date_col: "", description_col: "", amount_col: "" });
+  const [mapping, setMapping] = useState({ date_col: "", description_col: "", amount_col: "", bank_category_col: "" });
   const [busy, setBusy] = useState(false);
   const [step, setStep] = useState(1);
   const [result, setResult] = useState(null);
@@ -35,6 +35,7 @@ export default function Upload() {
         date_col: guess(data.columns, ["date", "posted"]),
         description_col: guess(data.columns, ["description", "merchant", "memo", "narrative", "details"]),
         amount_col: guess(data.columns, ["amount", "debit", "value"]),
+        bank_category_col: guess(data.columns, ["category", "type"]),
       });
       setStep(2);
     } catch (e) {
@@ -55,6 +56,9 @@ export default function Upload() {
       fd.append("date_col", mapping.date_col);
       fd.append("description_col", mapping.description_col);
       fd.append("amount_col", mapping.amount_col);
+      if (mapping.bank_category_col) {
+        fd.append("bank_category_col", mapping.bank_category_col);
+      }
       const { data } = await api.post("/csv/import", fd, {
         headers: { "Content-Type": "multipart/form-data" },
       });

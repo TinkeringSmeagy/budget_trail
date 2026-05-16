@@ -18,8 +18,13 @@ from emergentintegrations.payments.stripe.checkout import (
 logger = logging.getLogger(__name__)
 
 # Fixed server-side package definitions (NEVER accept amount from frontend)
+PLANS = {
+    "monthly":   {"price": 9.00,  "days": 30,  "label": "Monthly"},
+    "six_month": {"price": 45.00, "days": 180, "label": "6 months"},
+    "annual":    {"price": 90.00, "days": 365, "label": "Annual"},
+}
 PRO_PRICE_USD = 9.00
-PRO_DURATION_DAYS = 30  # treat each payment as 30-day pass
+PRO_DURATION_DAYS = 30  # legacy reference
 
 router = APIRouter(prefix="/api")
 _db = None
@@ -32,6 +37,7 @@ def attach_db(db):
 
 class CheckoutIn(BaseModel):
     origin_url: str  # frontend's window.location.origin
+    plan_id: Optional[str] = "monthly"  # monthly | six_month | annual
 
 
 def _make_checkout(host_url: str) -> StripeCheckout:
@@ -58,6 +64,31 @@ async def is_pro(user_id: str) -> dict:
     return {"active": active, "expires_at": exp_dt.isoformat()}
 
 
+@router.get("/subscription/plans")
+async def list_plans():
+    """Public plan catalog for the UI to render."""
+    monthly_price = PLANS["monthly"]["price"]
+    out = []
+    for pid, p in PLANS.items():
+        # Effective monthly cost
+        months = p["days"] / 30.0
+        monthly_equiv = p["price"] / months
+        if pid == "monthly":
+            savings_pct = 0
+        else:
+            full_price_if_monthly = monthly_price * months
+            savings_pct = round((1 - p["price"] / full_price_if_monthly) * 100)
+        out.append({
+            "id": pid,
+            "label": p["label"],
+            "price": p["price"],
+            "days": p["days"],
+            "monthly_equivalent": round(monthly_equiv, 2),
+            "savings_pct": savings_pct,
+        })
+    return {"plans": out}
+
+
 @router.post("/subscription/checkout")
 async def create_checkout(body: CheckoutIn, request: Request):
     # Auth
@@ -70,18 +101,24 @@ async def create_checkout(body: CheckoutIn, request: Request):
     host_url = str(request.base_url)
     stripe_checkout = _make_checkout(host_url)
 
+    plan_id = body.plan_id or "monthly"
+    if plan_id not in PLANS:
+        raise HTTPException(400, "Invalid plan")
+    plan = PLANS[plan_id]
+
     origin = body.origin_url.rstrip("/")
     success_url = f"{origin}/billing?session_id={{CHECKOUT_SESSION_ID}}"
     cancel_url = f"{origin}/billing?cancelled=1"
     metadata = {
         "user_id": user["user_id"],
         "email": user["email"],
-        "plan": "pro_monthly",
+        "plan": plan_id,
+        "duration_days": str(plan["days"]),
         "source": "smeagy_web",
     }
 
     req = CheckoutSessionRequest(
-        amount=PRO_PRICE_USD,
+        amount=plan["price"],
         currency="usd",
         success_url=success_url,
         cancel_url=cancel_url,
@@ -94,9 +131,10 @@ async def create_checkout(body: CheckoutIn, request: Request):
         "session_id": session.session_id,
         "user_id": user["user_id"],
         "email": user["email"],
-        "amount": PRO_PRICE_USD,
+        "amount": plan["price"],
         "currency": "usd",
-        "plan": "pro_monthly",
+        "plan": plan_id,
+        "duration_days": plan["days"],
         "metadata": metadata,
         "payment_status": "initiated",
         "status": "pending",
@@ -104,7 +142,7 @@ async def create_checkout(body: CheckoutIn, request: Request):
         "created_at": datetime.now(timezone.utc).isoformat(),
     })
 
-    return {"url": session.url, "session_id": session.session_id}
+    return {"url": session.url, "session_id": session.session_id, "plan": plan_id}
 
 
 @router.get("/subscription/checkout/status/{session_id}")
@@ -169,7 +207,9 @@ async def checkout_status(session_id: str, request: Request):
 
     # Credit subscription only once
     if status.payment_status == "paid" and not txn.get("credited"):
-        await _grant_pro(user["user_id"])
+        days = int(txn.get("duration_days") or PRO_DURATION_DAYS)
+        plan_id = txn.get("plan") or "monthly"
+        await _grant_pro(user["user_id"], days=days, plan_id=plan_id)
         await _db.payment_transactions.update_one(
             {"session_id": session_id}, {"$set": {"credited": True}}
         )
@@ -211,7 +251,9 @@ async def stripe_webhook(request: Request):
         session_id = evt.session_id
         txn = await _db.payment_transactions.find_one({"session_id": session_id}, {"_id": 0})
         if txn and not txn.get("credited"):
-            await _grant_pro(txn["user_id"])
+            days = int(txn.get("duration_days") or PRO_DURATION_DAYS)
+            plan_id = txn.get("plan") or "monthly"
+            await _grant_pro(txn["user_id"], days=days, plan_id=plan_id)
             await _db.payment_transactions.update_one(
                 {"session_id": session_id},
                 {"$set": {"credited": True, "payment_status": "paid", "status": "complete"}},
@@ -219,8 +261,8 @@ async def stripe_webhook(request: Request):
     return {"ok": True}
 
 
-async def _grant_pro(user_id: str):
-    """Extend or create Pro subscription by PRO_DURATION_DAYS."""
+async def _grant_pro(user_id: str, days: int = PRO_DURATION_DAYS, plan_id: str = "monthly"):
+    """Extend or create Pro subscription by `days`."""
     existing = await _db.subscriptions.find_one({"user_id": user_id}, {"_id": 0})
     now = datetime.now(timezone.utc)
     base = now
@@ -231,12 +273,12 @@ async def _grant_pro(user_id: str):
             cur_dt = cur_dt.replace(tzinfo=timezone.utc)
         if cur_dt and cur_dt > now:
             base = cur_dt
-    new_exp = base + timedelta(days=PRO_DURATION_DAYS)
+    new_exp = base + timedelta(days=days)
     await _db.subscriptions.update_one(
         {"user_id": user_id},
         {"$set": {
             "user_id": user_id,
-            "plan": "pro_monthly",
+            "plan": plan_id,
             "expires_at": new_exp.isoformat(),
             "updated_at": now.isoformat(),
         }, "$setOnInsert": {"created_at": now.isoformat()}},

@@ -10,6 +10,7 @@ import Ledger from "@/pages/Ledger";
 import UploadPage from "@/pages/Upload";
 import Rules from "@/pages/Rules";
 import Contacts from "@/pages/Contacts";
+import Reports from "@/pages/Reports";
 import Billing from "@/pages/Billing";
 import Layout from "@/components/Layout";
 
@@ -38,6 +39,7 @@ function AppRouter() {
         <Route path="/upload" element={<UploadPage />} />
         <Route path="/rules" element={<Rules />} />
         <Route path="/contacts" element={<Contacts />} />
+        <Route path="/reports" element={<Reports />} />
         <Route path="/billing" element={<Billing />} />
       </Route>
       <Route path="/" element={<Navigate to="/dashboard" replace />} />
