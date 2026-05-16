@@ -1,89 +1,376 @@
-from fastapi import FastAPI, APIRouter
-from dotenv import load_dotenv
-from starlette.middleware.cors import CORSMiddleware
-from motor.motor_asyncio import AsyncIOMotorClient
+"""
+Smeagy Ledger backend.
+Routes:
+  /api/auth/*         - Auth (email/pw + Emergent Google)
+  /api/csv/preview    - Parse CSV headers + sample rows
+  /api/csv/import     - Import with column mapping
+  /api/transactions   - List + update (category, comment)
+  /api/transactions/{id}/receipt - Upload receipt
+  /api/receipts/{id}/download    - Stream receipt
+  /api/pl             - P&L summary aggregation
+"""
 import os
-import logging
-from pathlib import Path
-from pydantic import BaseModel, Field, ConfigDict
-from typing import List
+import io
+import csv
 import uuid
+import logging
 from datetime import datetime, timezone
+from pathlib import Path
+from typing import Optional, List
 
+import pandas as pd
+from dotenv import load_dotenv
+from fastapi import FastAPI, APIRouter, UploadFile, File, Form, HTTPException, Request, Depends, Response, Query
+from fastapi.responses import StreamingResponse
+from motor.motor_asyncio import AsyncIOMotorClient
+from pydantic import BaseModel, Field
+from starlette.middleware.cors import CORSMiddleware
 
 ROOT_DIR = Path(__file__).parent
-load_dotenv(ROOT_DIR / '.env')
+load_dotenv(ROOT_DIR / ".env")
 
-# MongoDB connection
-mongo_url = os.environ['MONGO_URL']
+import auth as auth_module
+from encryption import encrypt_str, decrypt_str, encrypt_float, decrypt_float
+from storage import init_storage, put_object, get_object, APP_NAME
+from categorize import suggest_category, CATEGORIES
+
+# Setup
+mongo_url = os.environ["MONGO_URL"]
 client = AsyncIOMotorClient(mongo_url)
-db = client[os.environ['DB_NAME']]
+db = client[os.environ["DB_NAME"]]
+auth_module.attach_db(db)
 
-# Create the main app without a prefix
-app = FastAPI()
+app = FastAPI(title="Smeagy Ledger")
+api = APIRouter(prefix="/api")
 
-# Create a router with the /api prefix
-api_router = APIRouter(prefix="/api")
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s - %(message)s")
+logger = logging.getLogger(__name__)
 
 
-# Define Models
-class StatusCheck(BaseModel):
-    model_config = ConfigDict(extra="ignore")  # Ignore MongoDB's _id field
-    
-    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    client_name: str
-    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+# -------- Auth dependency --------
+async def get_user(request: Request) -> dict:
+    return await auth_module.current_user(
+        authorization=request.headers.get("authorization"),
+        session_token=request.cookies.get("session_token"),
+    )
 
-class StatusCheckCreate(BaseModel):
-    client_name: str
 
-# Add your routes to the router instead of directly to app
-@api_router.get("/")
-async def root():
-    return {"message": "Hello World"}
+# -------- Models --------
+class TxnUpdate(BaseModel):
+    category: Optional[str] = None
+    comment: Optional[str] = None
 
-@api_router.post("/status", response_model=StatusCheck)
-async def create_status_check(input: StatusCheckCreate):
-    status_dict = input.model_dump()
-    status_obj = StatusCheck(**status_dict)
-    
-    # Convert to dict and serialize datetime to ISO string for MongoDB
-    doc = status_obj.model_dump()
-    doc['timestamp'] = doc['timestamp'].isoformat()
-    
-    _ = await db.status_checks.insert_one(doc)
-    return status_obj
 
-@api_router.get("/status", response_model=List[StatusCheck])
-async def get_status_checks():
-    # Exclude MongoDB's _id field from the query results
-    status_checks = await db.status_checks.find({}, {"_id": 0}).to_list(1000)
-    
-    # Convert ISO string timestamps back to datetime objects
-    for check in status_checks:
-        if isinstance(check['timestamp'], str):
-            check['timestamp'] = datetime.fromisoformat(check['timestamp'])
-    
-    return status_checks
+class ColumnMapping(BaseModel):
+    date_col: str
+    description_col: str
+    amount_col: str
+    type_col: Optional[str] = None  # debit/credit indicator column (optional)
+    debit_negative: bool = True  # if amounts in debit column are negative
 
-# Include the router in the main app
-app.include_router(api_router)
+
+# -------- Helpers --------
+def _txn_to_public(doc: dict) -> dict:
+    return {
+        "id": doc["id"],
+        "date": doc["date"],
+        "description": decrypt_str(doc.get("description_enc")) or "",
+        "amount": decrypt_float(doc.get("amount_enc")) or 0.0,
+        "category": doc.get("category", "uncategorized"),
+        "comment": decrypt_str(doc.get("comment_enc")),
+        "receipt_id": doc.get("receipt_id"),
+        "source_file": doc.get("source_file"),
+        "created_at": doc.get("created_at"),
+    }
+
+
+# -------- CSV --------
+@api.post("/csv/preview")
+async def csv_preview(file: UploadFile = File(...), user=Depends(get_user)):
+    raw = await file.read()
+    try:
+        text = raw.decode("utf-8", errors="replace")
+        sample = pd.read_csv(io.StringIO(text), nrows=5)
+    except Exception as e:
+        raise HTTPException(400, f"Could not parse CSV: {e}")
+    return {
+        "columns": [str(c) for c in sample.columns.tolist()],
+        "sample": sample.fillna("").astype(str).to_dict(orient="records"),
+        "filename": file.filename,
+    }
+
+
+@api.post("/csv/import")
+async def csv_import(
+    file: UploadFile = File(...),
+    date_col: str = Form(...),
+    description_col: str = Form(...),
+    amount_col: str = Form(...),
+    user=Depends(get_user),
+):
+    raw = await file.read()
+    try:
+        text = raw.decode("utf-8", errors="replace")
+        df = pd.read_csv(io.StringIO(text))
+    except Exception as e:
+        raise HTTPException(400, f"Could not parse CSV: {e}")
+
+    missing = [c for c in [date_col, description_col, amount_col] if c not in df.columns]
+    if missing:
+        raise HTTPException(400, f"Missing columns: {missing}")
+
+    docs = []
+    skipped = 0
+    for _, row in df.iterrows():
+        try:
+            d_raw = str(row[date_col])
+            desc = str(row[description_col]).strip()
+            amt = float(str(row[amount_col]).replace(",", "").replace("$", ""))
+            d_parsed = pd.to_datetime(d_raw, errors="coerce")
+            if pd.isna(d_parsed):
+                skipped += 1
+                continue
+            date_iso = d_parsed.date().isoformat()
+            cat = suggest_category(desc, amt)
+            docs.append({
+                "id": str(uuid.uuid4()),
+                "user_id": user["user_id"],
+                "date": date_iso,
+                "description_enc": encrypt_str(desc),
+                "amount_enc": encrypt_float(amt),
+                "category": cat,
+                "comment_enc": None,
+                "receipt_id": None,
+                "source_file": file.filename,
+                "created_at": datetime.now(timezone.utc).isoformat(),
+            })
+        except Exception:
+            skipped += 1
+            continue
+
+    if docs:
+        await db.transactions.insert_many(docs)
+    return {"imported": len(docs), "skipped": skipped, "filename": file.filename}
+
+
+# -------- Transactions --------
+@api.get("/transactions")
+async def list_transactions(
+    user=Depends(get_user),
+    category: Optional[str] = Query(None),
+    search: Optional[str] = Query(None),
+    limit: int = Query(500, le=2000),
+):
+    q = {"user_id": user["user_id"]}
+    if category and category in CATEGORIES:
+        q["category"] = category
+    cursor = db.transactions.find(q, {"_id": 0}).sort("date", -1).limit(limit)
+    items = []
+    for doc in await cursor.to_list(length=limit):
+        pub = _txn_to_public(doc)
+        if search:
+            if search.lower() not in (pub["description"] or "").lower():
+                continue
+        items.append(pub)
+    return {"items": items, "count": len(items)}
+
+
+@api.patch("/transactions/{txn_id}")
+async def update_txn(txn_id: str, body: TxnUpdate, user=Depends(get_user)):
+    update = {}
+    if body.category is not None:
+        if body.category not in CATEGORIES:
+            raise HTTPException(400, "Invalid category")
+        update["category"] = body.category
+    if body.comment is not None:
+        update["comment_enc"] = encrypt_str(body.comment) if body.comment else None
+    if not update:
+        return {"ok": True}
+    res = await db.transactions.update_one(
+        {"id": txn_id, "user_id": user["user_id"]},
+        {"$set": update},
+    )
+    if res.matched_count == 0:
+        raise HTTPException(404, "Transaction not found")
+    doc = await db.transactions.find_one({"id": txn_id, "user_id": user["user_id"]}, {"_id": 0})
+    return _txn_to_public(doc)
+
+
+@api.delete("/transactions/{txn_id}")
+async def delete_txn(txn_id: str, user=Depends(get_user)):
+    res = await db.transactions.delete_one({"id": txn_id, "user_id": user["user_id"]})
+    if res.deleted_count == 0:
+        raise HTTPException(404, "Not found")
+    return {"ok": True}
+
+
+@api.delete("/transactions")
+async def clear_all(user=Depends(get_user)):
+    res = await db.transactions.delete_many({"user_id": user["user_id"]})
+    return {"deleted": res.deleted_count}
+
+
+# -------- Receipts --------
+ALLOWED_MIME = {"image/jpeg", "image/png", "image/webp", "image/gif", "application/pdf"}
+
+
+@api.post("/transactions/{txn_id}/receipt")
+async def upload_receipt(txn_id: str, file: UploadFile = File(...), user=Depends(get_user)):
+    txn = await db.transactions.find_one({"id": txn_id, "user_id": user["user_id"]}, {"_id": 0})
+    if not txn:
+        raise HTTPException(404, "Transaction not found")
+    ctype = file.content_type or "application/octet-stream"
+    if ctype not in ALLOWED_MIME:
+        raise HTTPException(400, f"Unsupported file type: {ctype}")
+    data = await file.read()
+    if len(data) > 8 * 1024 * 1024:
+        raise HTTPException(400, "File too large (max 8MB)")
+
+    ext = (file.filename.split(".")[-1] if "." in file.filename else "bin").lower()
+    receipt_id = str(uuid.uuid4())
+    path = f"{APP_NAME}/receipts/{user['user_id']}/{receipt_id}.{ext}"
+    try:
+        result = put_object(path, data, ctype)
+    except Exception as e:
+        logger.error(f"Receipt upload failed: {e}")
+        raise HTTPException(502, "Storage upload failed")
+
+    await db.receipts.insert_one({
+        "id": receipt_id,
+        "user_id": user["user_id"],
+        "txn_id": txn_id,
+        "storage_path": result["path"],
+        "original_filename": file.filename,
+        "content_type": ctype,
+        "size": result.get("size", len(data)),
+        "is_deleted": False,
+        "created_at": datetime.now(timezone.utc).isoformat(),
+    })
+    await db.transactions.update_one(
+        {"id": txn_id, "user_id": user["user_id"]},
+        {"$set": {"receipt_id": receipt_id}},
+    )
+    return {"receipt_id": receipt_id}
+
+
+@api.get("/receipts/{receipt_id}/download")
+async def download_receipt(receipt_id: str, request: Request, auth: Optional[str] = Query(None)):
+    # Manual auth: support both Bearer header and ?auth= for <img> tags
+    authz = request.headers.get("authorization") or (f"Bearer {auth}" if auth else None)
+    user = await auth_module.current_user(
+        authorization=authz,
+        session_token=request.cookies.get("session_token"),
+    )
+    rec = await db.receipts.find_one(
+        {"id": receipt_id, "user_id": user["user_id"], "is_deleted": False},
+        {"_id": 0},
+    )
+    if not rec:
+        raise HTTPException(404, "Receipt not found")
+    try:
+        data, ctype = get_object(rec["storage_path"])
+    except Exception as e:
+        logger.error(f"Receipt download failed: {e}")
+        raise HTTPException(502, "Storage download failed")
+    return StreamingResponse(io.BytesIO(data), media_type=rec.get("content_type", ctype))
+
+
+@api.delete("/receipts/{receipt_id}")
+async def delete_receipt(receipt_id: str, user=Depends(get_user)):
+    rec = await db.receipts.find_one({"id": receipt_id, "user_id": user["user_id"]}, {"_id": 0})
+    if not rec:
+        raise HTTPException(404, "Not found")
+    await db.receipts.update_one({"id": receipt_id}, {"$set": {"is_deleted": True}})
+    await db.transactions.update_one(
+        {"id": rec["txn_id"], "user_id": user["user_id"]},
+        {"$set": {"receipt_id": None}},
+    )
+    return {"ok": True}
+
+
+# -------- P&L Summary --------
+@api.get("/pl")
+async def pl_summary(user=Depends(get_user), month: Optional[str] = Query(None)):
+    """
+    Returns P&L summary. If `month` (YYYY-MM) provided, filters to that month.
+    Distinguishes revenue, fixed_cost, discretionary, asset, uncategorized.
+    """
+    q = {"user_id": user["user_id"]}
+    if month:
+        q["date"] = {"$regex": f"^{month}"}
+    cursor = db.transactions.find(q, {"_id": 0})
+    rows = await cursor.to_list(length=10000)
+
+    totals = {c: 0.0 for c in CATEGORIES}
+    monthly: dict[str, dict] = {}
+    count = 0
+    for doc in rows:
+        amt = decrypt_float(doc.get("amount_enc")) or 0.0
+        cat = doc.get("category", "uncategorized")
+        # Treat amounts as: revenue uses |amt|, expenses sum |amt|, assets sum |amt|
+        absv = abs(amt)
+        if cat == "revenue":
+            totals["revenue"] += absv
+        elif cat in ("fixed_cost", "discretionary"):
+            totals[cat] += absv
+        elif cat == "asset":
+            totals["asset"] += absv
+        else:
+            totals["uncategorized"] += absv
+
+        ym = (doc.get("date") or "")[:7]
+        if ym:
+            m = monthly.setdefault(ym, {c: 0.0 for c in CATEGORIES})
+            if cat == "revenue":
+                m["revenue"] += absv
+            elif cat in ("fixed_cost", "discretionary", "asset", "uncategorized"):
+                m[cat] += absv
+        count += 1
+
+    net = totals["revenue"] - totals["fixed_cost"] - totals["discretionary"]
+    monthly_sorted = [{"month": k, **v, "net": v["revenue"] - v["fixed_cost"] - v["discretionary"]}
+                      for k, v in sorted(monthly.items())]
+    return {
+        "totals": totals,
+        "net_income": net,
+        "savings_rate": (net / totals["revenue"]) if totals["revenue"] > 0 else 0,
+        "monthly": monthly_sorted,
+        "transaction_count": count,
+    }
+
+
+# -------- Mount routers + middleware --------
+app.include_router(auth_module.router)
+app.include_router(api)
 
 app.add_middleware(
     CORSMiddleware,
     allow_credentials=True,
-    allow_origins=os.environ.get('CORS_ORIGINS', '*').split(','),
+    allow_origins=os.environ.get("CORS_ORIGINS", "*").split(","),
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
-# Configure logging
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
-)
-logger = logging.getLogger(__name__)
+
+@app.on_event("startup")
+async def startup():
+    try:
+        init_storage()
+        logger.info("Object storage initialized")
+    except Exception as e:
+        logger.warning(f"Object storage init failed: {e}")
+    # Indices
+    await db.transactions.create_index([("user_id", 1), ("date", -1)])
+    await db.transactions.create_index([("user_id", 1), ("category", 1)])
+    await db.users.create_index("email", unique=True)
+    await db.user_sessions.create_index("session_token", unique=True)
+
 
 @app.on_event("shutdown")
-async def shutdown_db_client():
+async def shutdown():
     client.close()
+
+
+@api.get("/")
+async def root():
+    return {"app": "Smeagy Ledger", "ok": True}

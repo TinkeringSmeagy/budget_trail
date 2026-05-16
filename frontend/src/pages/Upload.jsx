@@ -1,0 +1,192 @@
+import { useState, useRef } from "react";
+import { useNavigate } from "react-router-dom";
+import api from "@/lib/api";
+import { Button } from "@/components/ui/button";
+import {
+  Select, SelectTrigger, SelectValue, SelectContent, SelectItem
+} from "@/components/ui/select";
+import { toast } from "sonner";
+import { UploadSimple, FileCsv, ArrowRight, CheckCircle } from "@phosphor-icons/react";
+
+export default function Upload() {
+  const navigate = useNavigate();
+  const fileRef = useRef(null);
+  const [file, setFile] = useState(null);
+  const [preview, setPreview] = useState(null); // {columns, sample, filename}
+  const [mapping, setMapping] = useState({ date_col: "", description_col: "", amount_col: "" });
+  const [busy, setBusy] = useState(false);
+  const [step, setStep] = useState(1);
+
+  const guess = (cols, keywords) => cols.find((c) => keywords.some((k) => c.toLowerCase().includes(k))) || "";
+
+  const handleFile = async (f) => {
+    if (!f) return;
+    setFile(f);
+    setBusy(true);
+    try {
+      const fd = new FormData();
+      fd.append("file", f);
+      const { data } = await api.post("/csv/preview", fd, {
+        headers: { "Content-Type": "multipart/form-data" },
+      });
+      setPreview(data);
+      setMapping({
+        date_col: guess(data.columns, ["date", "posted"]),
+        description_col: guess(data.columns, ["description", "merchant", "memo", "narrative", "details"]),
+        amount_col: guess(data.columns, ["amount", "debit", "value"]),
+      });
+      setStep(2);
+    } catch (e) {
+      toast.error(e.response?.data?.detail || "Could not parse CSV");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const doImport = async () => {
+    if (!mapping.date_col || !mapping.description_col || !mapping.amount_col) {
+      return toast.error("Map all required columns");
+    }
+    setBusy(true);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      fd.append("date_col", mapping.date_col);
+      fd.append("description_col", mapping.description_col);
+      fd.append("amount_col", mapping.amount_col);
+      const { data } = await api.post("/csv/import", fd, {
+        headers: { "Content-Type": "multipart/form-data" },
+      });
+      toast.success(`Imported ${data.imported} transactions (${data.skipped} skipped)`);
+      setStep(3);
+    } catch (e) {
+      toast.error(e.response?.data?.detail || "Import failed");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="p-8 max-w-3xl" data-testid="upload-page">
+      <div className="overline">CSV import</div>
+      <h1 className="font-display font-bold text-4xl tracking-tight leading-none mt-2 mb-8">
+        Bring in your transactions
+      </h1>
+
+      {/* Step indicator */}
+      <div className="flex items-center gap-4 mb-8 text-xs overline">
+        <span className={step >= 1 ? "text-[var(--primary)]" : ""}>1 · Upload</span>
+        <ArrowRight size={12} />
+        <span className={step >= 2 ? "text-[var(--primary)]" : ""}>2 · Map columns</span>
+        <ArrowRight size={12} />
+        <span className={step >= 3 ? "text-[var(--primary)]" : ""}>3 · Done</span>
+      </div>
+
+      {step === 1 && (
+        <div
+          onDragOver={(e) => e.preventDefault()}
+          onDrop={(e) => { e.preventDefault(); handleFile(e.dataTransfer.files?.[0]); }}
+          className="border-2 border-dashed border-[var(--border)] p-12 text-center hover:border-[var(--primary)] transition-colors"
+          data-testid="upload-dropzone"
+        >
+          <UploadSimple size={36} weight="duotone" className="mx-auto text-[var(--text-secondary)]" />
+          <p className="mt-4 font-medium">Drag &amp; drop your CSV here</p>
+          <p className="text-xs text-[var(--text-secondary)] mt-1">or</p>
+          <input
+            ref={fileRef}
+            type="file"
+            accept=".csv,text/csv"
+            className="hidden"
+            onChange={(e) => handleFile(e.target.files?.[0])}
+            data-testid="csv-file-input"
+          />
+          <Button
+            className="mt-4 rounded-none bg-[var(--primary)] hover:bg-[var(--primary-hover)]"
+            onClick={() => fileRef.current?.click()}
+            disabled={busy}
+            data-testid="choose-file-button"
+          >
+            {busy ? "Reading…" : "Choose CSV file"}
+          </Button>
+          <p className="text-xs text-[var(--text-secondary)] mt-6">
+            Files are parsed in-memory and stored with AES-256-GCM field encryption.
+          </p>
+        </div>
+      )}
+
+      {step === 2 && preview && (
+        <div className="space-y-6">
+          <div className="border border-[var(--border)] p-4">
+            <div className="flex items-center gap-2">
+              <FileCsv size={20} weight="duotone" className="text-[var(--primary)]" />
+              <div className="font-medium">{preview.filename}</div>
+              <span className="overline ml-auto">{preview.columns.length} columns</span>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {[
+              { key: "date_col", label: "Date column" },
+              { key: "description_col", label: "Description column" },
+              { key: "amount_col", label: "Amount column" },
+            ].map(({ key, label }) => (
+              <div key={key}>
+                <div className="overline mb-1">{label}</div>
+                <Select value={mapping[key]} onValueChange={(v) => setMapping({...mapping, [key]: v})}>
+                  <SelectTrigger className="rounded-none" data-testid={`map-${key}`}>
+                    <SelectValue placeholder="Select column" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {preview.columns.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+            ))}
+          </div>
+
+          {/* Sample preview */}
+          <div className="border border-[var(--border)] overflow-x-auto">
+            <table className="w-full ledger-table">
+              <thead>
+                <tr>{preview.columns.map((c) => <th key={c} className="text-left">{c}</th>)}</tr>
+              </thead>
+              <tbody>
+                {preview.sample.map((row, i) => (
+                  <tr key={i}>{preview.columns.map((c) => <td key={c}>{row[c]}</td>)}</tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <div className="flex gap-3">
+            <Button variant="outline" className="rounded-none" onClick={() => { setStep(1); setPreview(null); }} data-testid="back-button">
+              Back
+            </Button>
+            <Button
+              className="rounded-none bg-[var(--primary)] hover:bg-[var(--primary-hover)]"
+              onClick={doImport}
+              disabled={busy}
+              data-testid="import-button"
+            >
+              {busy ? "Importing…" : "Import transactions"}
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {step === 3 && (
+        <div className="border border-[var(--border)] p-10 text-center" data-testid="import-success">
+          <CheckCircle size={48} weight="duotone" className="mx-auto text-[var(--success)]" />
+          <h3 className="font-display font-bold text-2xl mt-4">Import complete</h3>
+          <p className="text-sm text-[var(--text-secondary)] mt-2">Review and categorize transactions in the ledger.</p>
+          <div className="mt-6 flex gap-3 justify-center">
+            <Button variant="outline" className="rounded-none" onClick={() => { setStep(1); setFile(null); setPreview(null); }}>Import another</Button>
+            <Button className="rounded-none bg-[var(--primary)] hover:bg-[var(--primary-hover)]" onClick={() => navigate("/ledger")} data-testid="goto-ledger">
+              Open ledger
+            </Button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
