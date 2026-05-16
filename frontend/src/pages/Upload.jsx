@@ -16,6 +16,7 @@ export default function Upload() {
   const [mapping, setMapping] = useState({ date_col: "", description_col: "", amount_col: "" });
   const [busy, setBusy] = useState(false);
   const [step, setStep] = useState(1);
+  const [result, setResult] = useState(null);
 
   const guess = (cols, keywords) => cols.find((c) => keywords.some((k) => c.toLowerCase().includes(k))) || "";
 
@@ -59,6 +60,7 @@ export default function Upload() {
       });
       const dupMsg = data.duplicates_skipped ? ` · ${data.duplicates_skipped} duplicates skipped` : "";
       toast.success(`Imported ${data.imported} transactions (${data.skipped} skipped${dupMsg})`);
+      setResult(data);
       setStep(3);
     } catch (e) {
       toast.error(e.response?.data?.detail || "Import failed");
@@ -179,9 +181,35 @@ export default function Upload() {
         <div className="border border-[var(--border)] p-10 text-center" data-testid="import-success">
           <CheckCircle size={48} weight="duotone" className="mx-auto text-[var(--success)]" />
           <h3 className="font-display font-bold text-2xl mt-4">Import complete</h3>
-          <p className="text-sm text-[var(--text-secondary)] mt-2">Review and categorize transactions in the ledger.</p>
+          <p className="text-sm text-[var(--text-secondary)] mt-2">
+            Imported <strong>{result?.imported ?? 0}</strong>
+            {result?.duplicates_skipped > 0 && <> · {result.duplicates_skipped} duplicates skipped</>}
+            {result?.skipped > 0 && <> · {result.skipped} other skipped</>}
+          </p>
+
+          {result?.skipped > 0 && (
+            <div className="mt-6 text-left bg-[var(--surface)] border border-[var(--border)] p-4" data-testid="skip-details">
+              <div className="overline mb-2">Skipped rows</div>
+              <div className="text-xs text-[var(--text-secondary)] mb-3">
+                {Object.entries(result.skip_reasons || {})
+                  .map(([k, v]) => `${k.replace("_", " ")}: ${v}`)
+                  .join(" · ")}
+              </div>
+              {result.skip_samples?.length > 0 && (
+                <div className="space-y-1">
+                  {result.skip_samples.map((s, i) => (
+                    <div key={i} className="font-mono-num text-xs text-[var(--text-secondary)]">
+                      Row {s.row} — <span className="text-[var(--danger)]">{s.reason}</span>:{" "}
+                      {Object.values(s.data).filter(Boolean).join(" · ")}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
           <div className="mt-6 flex gap-3 justify-center">
-            <Button variant="outline" className="rounded-none" onClick={() => { setStep(1); setFile(null); setPreview(null); }}>Import another</Button>
+            <Button variant="outline" className="rounded-none" onClick={() => { setStep(1); setFile(null); setPreview(null); setResult(null); }}>Import another</Button>
             <Button className="rounded-none bg-[var(--primary)] hover:bg-[var(--primary-hover)]" onClick={() => navigate("/ledger")} data-testid="goto-ledger">
               Open ledger
             </Button>

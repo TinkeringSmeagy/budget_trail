@@ -12,6 +12,7 @@ Routes:
 import os
 import io
 import csv
+import re
 import uuid
 import hashlib
 import logging
@@ -45,6 +46,68 @@ def _fingerprint(user_id: str, date_iso: str, desc: str, amount: float) -> str:
     """Stable hash for dedup."""
     raw = f"{user_id}|{date_iso}|{desc.strip().lower()}|{amount:.2f}"
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+
+# Strip ANY leading status prefix in date cells (PENDING - , POSTED - , etc.)
+_DATE_PREFIX_RE = re.compile(r"^[A-Z][A-Z _-]{2,20}-\s*", re.IGNORECASE)
+# Match amount: optional sign (with or without spaces), optional currency symbol,
+# digits with optional thousand separators and decimal. Also support parens for negatives.
+_CURRENCY_CHARS = "$€£¥₹"
+
+
+def _parse_amount(raw) -> Optional[float]:
+    """Parse messy amount strings: '- $18.94', '+ $10.37', '(45.00)', '€1,234.56', etc.
+    Returns float or None if unparseable / empty.
+    """
+    if raw is None:
+        return None
+    s = str(raw).strip()
+    if not s or s.lower() in {"nan", "none", "null", "-", "—"}:
+        return None
+    # Parentheses indicate negative
+    neg = False
+    if s.startswith("(") and s.endswith(")"):
+        neg = True
+        s = s[1:-1].strip()
+    # Detect leading + or - even with spaces after
+    if s.startswith("-"):
+        neg = not neg
+        s = s[1:].strip()
+    elif s.startswith("+"):
+        s = s[1:].strip()
+    # Remove currency symbols, commas, internal spaces
+    for c in _CURRENCY_CHARS:
+        s = s.replace(c, "")
+    s = s.replace(",", "").replace(" ", "")
+    # Strip non-numeric trailing tags like "DR"/"CR" if present
+    m = re.match(r"^([0-9]*\.?[0-9]+)", s)
+    if not m:
+        return None
+    try:
+        val = float(m.group(1))
+    except ValueError:
+        return None
+    return -val if neg else val
+
+
+def _parse_date(raw) -> Optional[str]:
+    """Parse date cells, stripping leading status prefixes like 'PENDING - '.
+    Returns ISO date (YYYY-MM-DD) or None.
+    """
+    if raw is None:
+        return None
+    s = str(raw).strip()
+    if not s or s.lower() in {"nan", "none"}:
+        return None
+    # Strip leading "PENDING - ", "POSTED - ", etc.
+    s = _DATE_PREFIX_RE.sub("", s).strip()
+    parsed = pd.to_datetime(s, errors="coerce")
+    if pd.isna(parsed):
+        # Try common US format explicitly
+        parsed = pd.to_datetime(s, errors="coerce", dayfirst=False)
+    if pd.isna(parsed):
+        return None
+    return parsed.date().isoformat()
 
 # Setup
 mongo_url = os.environ["MONGO_URL"]
@@ -148,39 +211,57 @@ async def csv_import(
     docs = []
     skipped = 0
     duplicates = 0
+    skip_reasons: dict[str, int] = {}
+    skip_samples: list[dict] = []
     batch_fps: set[str] = set()
-    for _, row in df.iterrows():
-        try:
-            d_raw = str(row[date_col])
-            desc = str(row[description_col]).strip()
-            amt = float(str(row[amount_col]).replace(",", "").replace("$", ""))
-            d_parsed = pd.to_datetime(d_raw, errors="coerce")
-            if pd.isna(d_parsed):
-                skipped += 1
-                continue
-            date_iso = d_parsed.date().isoformat()
-            fp = _fingerprint(user["user_id"], date_iso, desc, amt)
-            if fp in existing_fps or fp in batch_fps:
-                duplicates += 1
-                continue
-            batch_fps.add(fp)
-            cat = suggest_category(desc, amt, user_rules=user_rules)
-            docs.append({
-                "id": str(uuid.uuid4()),
-                "user_id": user["user_id"],
-                "date": date_iso,
-                "fingerprint": fp,
-                "description_enc": encrypt_str(desc),
-                "amount_enc": encrypt_float(amt),
-                "category": cat,
-                "comment_enc": None,
-                "receipt_id": None,
-                "source_file": file.filename,
-                "created_at": datetime.now(timezone.utc).isoformat(),
+
+    def _note_skip(reason: str, row_idx: int, raw_row: dict):
+        nonlocal skipped
+        skipped += 1
+        skip_reasons[reason] = skip_reasons.get(reason, 0) + 1
+        if len(skip_samples) < 5:
+            skip_samples.append({
+                "row": int(row_idx) + 2,  # +1 header, +1 1-based
+                "reason": reason,
+                "data": {k: str(v)[:80] for k, v in raw_row.items() if k in [date_col, description_col, amount_col]},
             })
-        except Exception:
-            skipped += 1
+
+    for idx, row in df.iterrows():
+        raw_row = row.to_dict()
+        desc_raw = row.get(description_col)
+        amt_parsed = _parse_amount(row.get(amount_col))
+        date_iso = _parse_date(row.get(date_col))
+
+        if date_iso is None:
+            _note_skip("invalid_date", idx, raw_row)
             continue
+        if amt_parsed is None:
+            _note_skip("invalid_amount", idx, raw_row)
+            continue
+        desc = "" if desc_raw is None else str(desc_raw).strip()
+        if desc.lower() in {"nan", ""}:
+            _note_skip("blank_description", idx, raw_row)
+            continue
+
+        fp = _fingerprint(user["user_id"], date_iso, desc, amt_parsed)
+        if fp in existing_fps or fp in batch_fps:
+            duplicates += 1
+            continue
+        batch_fps.add(fp)
+        cat = suggest_category(desc, amt_parsed, user_rules=user_rules)
+        docs.append({
+            "id": str(uuid.uuid4()),
+            "user_id": user["user_id"],
+            "date": date_iso,
+            "fingerprint": fp,
+            "description_enc": encrypt_str(desc),
+            "amount_enc": encrypt_float(amt_parsed),
+            "category": cat,
+            "comment_enc": None,
+            "receipt_id": None,
+            "source_file": file.filename,
+            "created_at": datetime.now(timezone.utc).isoformat(),
+        })
 
     if docs:
         await db.transactions.insert_many(docs)
@@ -188,6 +269,8 @@ async def csv_import(
         "imported": len(docs),
         "skipped": skipped,
         "duplicates_skipped": duplicates,
+        "skip_reasons": skip_reasons,
+        "skip_samples": skip_samples,
         "filename": file.filename,
     }
 
