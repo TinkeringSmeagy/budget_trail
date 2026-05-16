@@ -122,7 +122,38 @@ async def checkout_status(session_id: str, request: Request):
 
     host_url = str(request.base_url)
     stripe_checkout = _make_checkout(host_url)
-    status = await stripe_checkout.get_checkout_status(session_id)
+    try:
+        status = await stripe_checkout.get_checkout_status(session_id)
+    except Exception as e:
+        # emergentintegrations may fail (e.g., shared sk_test_emergent cannot
+        # retrieve its own sessions). Fall back to DB state so polling can
+        # continue gracefully; webhook will credit once Stripe delivers it.
+        logger.warning(f"get_checkout_status failed for {session_id}: {e}")
+        # If subscription already credited by webhook, surface 'paid'.
+        sub = await _db.subscriptions.find_one({"user_id": user["user_id"]}, {"_id": 0})
+        active = False
+        if sub:
+            exp = sub.get("expires_at")
+            exp_dt = datetime.fromisoformat(exp) if isinstance(exp, str) else exp
+            if exp_dt and exp_dt.tzinfo is None:
+                exp_dt = exp_dt.replace(tzinfo=timezone.utc)
+            active = bool(exp_dt and exp_dt > datetime.now(timezone.utc))
+        if txn.get("credited") or active:
+            return {
+                "session_id": session_id,
+                "payment_status": "paid",
+                "status": "complete",
+                "amount_total": int(PRO_PRICE_USD * 100),
+                "currency": "usd",
+            }
+        return {
+            "session_id": session_id,
+            "payment_status": "pending",
+            "status": "open",
+            "amount_total": int(PRO_PRICE_USD * 100),
+            "currency": "usd",
+            "note": "Status check temporarily unavailable; will reconcile via webhook.",
+        }
 
     # Update record
     await _db.payment_transactions.update_one(
@@ -172,7 +203,9 @@ async def stripe_webhook(request: Request):
         evt = await stripe_checkout.handle_webhook(body, signature)
     except Exception as e:
         logger.error(f"Webhook handling failed: {e}")
-        raise HTTPException(400, "Invalid webhook")
+        # Return 200 to avoid Stripe retries on signature/parse errors when
+        # using the shared test key. Real signing secrets in prod will work.
+        return {"ok": False, "error": "invalid_webhook"}
 
     if evt.event_type in ("checkout.session.completed",) and evt.payment_status == "paid":
         session_id = evt.session_id

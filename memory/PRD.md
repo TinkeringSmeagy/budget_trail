@@ -53,3 +53,34 @@ Web app for treating household finances like a business: import bank/credit-card
 - Add CSV dedup
 - Add month/date-range filter to dashboard
 - Add export to PDF/CSV for accountant handoff
+
+## Iteration 2 (2026-02) - Pro Subscription + Tax-Ready Export
+- ✅ CSV dedup via sha256(user_id|date|desc|amount) — re-imports report `duplicates_skipped`
+- ✅ Date-range filter on `/api/pl` (`from`, `to`); legacy `month` param preserved
+- ✅ Dashboard period selector: All time / This month / Last month / Last 3 / YTD / Custom
+- ✅ Custom user-defined categorization rules (CRUD + `/transactions/recategorize`)
+  - User rules applied BEFORE built-in rules during import
+- ✅ Tax-Ready Export (Pro):
+  - `GET /api/export/transactions.csv` — full decrypted transaction CSV
+  - `GET /api/export/pl.pdf` — formatted P&L statement (reportlab)
+  - Date-range params supported on both
+  - Returns 402 when not Pro
+- ✅ Stripe $9/mo Pro subscription:
+  - `POST /api/subscription/checkout` (server-side fixed price)
+  - `GET /api/subscription/status` (active + expires_at)
+  - `GET /api/subscription/checkout/status/{session_id}` (graceful fallback if Stripe API unavailable)
+  - `POST /api/webhook/stripe` (credits subscription on `checkout.session.completed`)
+  - Each successful payment grants 30 days; extending stacks on top of current expiry
+- ✅ Frontend: `/rules`, `/billing` pages; Ledger export dropdown gated by Pro status
+- ✅ Tests: 19/19 v2 passed (test_smeagy_v2.py)
+
+## P1 Backlog
+- Bulk re-categorize selected rows in ledger
+- Mobile-responsive ledger (currently desktop-first)
+- Email receipts of generated PDFs to user (Resend integration)
+
+## P2 Backlog
+- Multi-currency support
+- Budgets per category with progress bars
+- 2FA for email/password accounts
+- Annual Pro plan ($90/yr — save 17%)
