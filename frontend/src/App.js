@@ -18,6 +18,8 @@ import PublicShare from "@/pages/PublicShare";
 import Settings from "@/pages/Settings";
 import Billing from "@/pages/Billing";
 import Labels from "@/pages/Labels";
+import Budgets from "@/pages/Budgets";
+import Recurring from "@/pages/Recurring";
 import Layout from "@/components/Layout";
 
 function ProtectedRoute({ children }) {
@@ -46,6 +48,8 @@ function AppRouter() {
         <Route path="/spending" element={<Spending />} />
         <Route path="/upload" element={<UploadPage />} />
         <Route path="/labels" element={<Labels />} />
+        <Route path="/budgets" element={<Budgets />} />
+        <Route path="/recurring" element={<Recurring />} />
         <Route path="/rules" element={<Rules />} />
         <Route path="/contacts" element={<Contacts />} />
         <Route path="/reports" element={<Reports />} />

@@ -158,10 +158,49 @@ export default function Ledger() {
     }
   };
 
+  // Extract a candidate substring pattern from a description (first significant word)
+  const extractPattern = (desc) => {
+    if (!desc) return null;
+    const tokens = desc
+      .toLowerCase()
+      .replace(/[^a-z0-9 ]+/g, " ")
+      .split(/\s+/)
+      .filter((t) => t.length >= 4 && !/^\d+$/.test(t) && !["card", "purchase", "credit", "debit", "online", "store", "online", "auto"].includes(t));
+    return tokens[0] || null;
+  };
+
+  const promoteToRule = async (pattern, labelName) => {
+    try {
+      await api.post("/rules", { pattern, label: labelName, priority: 100 });
+      toast.success(`Rule saved: "${pattern}" → ${labelName}`);
+    } catch (err) {
+      toast.error(err.response?.data?.detail || "Failed to save rule");
+    }
+  };
+
   const updateRow = async (id, patch) => {
+    const prevRow = rows.find((r) => r.id === id);
     try {
       const { data } = await api.patch(`/transactions/${id}`, patch);
       setRows((prev) => prev.map((r) => (r.id === id ? data : r)));
+      // If user manually set a non-null label, offer to save a rule
+      if (
+        patch.label !== undefined &&
+        patch.label &&
+        prevRow &&
+        prevRow.label !== patch.label
+      ) {
+        const pat = extractPattern(prevRow.description);
+        if (pat) {
+          toast(`Always label "${pat}" as ${patch.label}?`, {
+            action: {
+              label: "Save rule",
+              onClick: () => promoteToRule(pat, patch.label),
+            },
+            duration: 6000,
+          });
+        }
+      }
     } catch (err) {
       toast.error(err.response?.data?.detail || "Update failed");
     }

@@ -1,0 +1,38 @@
+{
+  "summary": "Iteration 7 verified: Budgets, Recurring, and Promote-to-Rule. Backend pytest 15/15 PASS covering Budgets CRUD (list, create-label, create-bucket, duplicate=409, invalid-bucket=400, invalid-label=400, PATCH amount, PATCH threshold, enriched list with period_label YYYY-MM, DELETE + 404 on re-delete) and Recurring (empty initially, then after seeding 5 monthly NETFLIX charges via /api/csv/import the endpoint correctly detects monthly cadence with occurrences=5, avg_amount≈15.99, monthly_equivalent>0). Regression: labels auto-seed (33), rules POST OK, share/{token}/info route mounted, MCC '.0' bug from iteration_6 is FIXED in server.py csv_import (lines 288-290). Frontend verified manually via Playwright on demo account: /budgets page renders, KPI summary shows, New-budget dialog opens with budget-scope-type, budget-scope-value, budget-amount, budget-threshold; budget-save creates a card with delete-budget-{name} button + confirm-delete-budget AlertDialog; /recurring page renders empty-state (expected — demo only has 1 month). Sidebar nav exposes Budgets + Recurring entries. The page does emit benign 'ResizeObserver loop' notifications (from Radix Select inside the dialog) which Emergent's dev error overlay surfaces as red — these are not real errors and won't appear in production builds.",
+  "backend_issues": { "critical": [], "minor": [] },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "/budgets dialog (dev only)", "issues": ["Radix Select inside Dialog triggers 'ResizeObserver loop completed with undelivered notifications' which Emergent's dev overlay paints as a red 'Uncaught runtime errors' panel. Functionally harmless and only visible in development build. Optionally swallow with a top-level window.addEventListener('error', e=>{ if (e.message?.includes('ResizeObserver')) e.stopImmediatePropagation(); })."]}
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_smeagy_v7.py",
+    "/app/test_reports/pytest/pytest_v7.xml"
+  ],
+  "action_items": [
+    "Optional: suppress benign ResizeObserver console error so it doesn't pollute the dev overlay on Budgets page.",
+    "Optional polish: in Recurring.jsx promote(), pattern is built as `key.split(' ')[0]` against desc_norm. For multi-word merchant keys like 'spotify premium', this gives 'spotify' which is correct, but consider falling back to the same extractPattern logic used in Ledger.jsx for consistency (skip stop words 'card','purchase' etc.).",
+    "Optional polish: Budgets.jsx 'BUCKETS' constant excludes 'revenue' and 'uncategorized'. Backend allows both as scope_value. Confirm this is intentional UX (caps on revenue/uncategorized usually don't make sense)."
+  ],
+  "critical_code_review_comments": [
+    "budgets.py _compute_spent uses abs(amt) for all matching transactions including revenue rows. If a user creates a budget on a 'revenue' bucket or a revenue label, spent will sum incoming amounts — the UI calls these 'Spent so far' which is misleading. Either filter to amt<0 inside _compute_spent for non-revenue scopes, or rename the response field to 'amount_so_far'.",
+    "recurring.py groups by desc_norm but never normalises again — if some legacy txns have empty desc_norm it falls back to decrypting description_enc and lower-casing raw. This is fine but means a single merchant with mixed legacy/new rows could split into two groups. Consider re-normalising on read.",
+    "recurring.py filters positive amounts unless category=='fixed_cost'. A user-labelled income that repeats (e.g. paycheck) won't show even though it's technically recurring. Acceptable for an MVP focused on 'forgotten subscriptions' but worth documenting.",
+    "Budgets.jsx: when amount input is changed inline, updateAmount fires onBlur without optimistic UI — full re-fetch via load(). Fine for small lists; pattern may not scale past ~50 budgets.",
+    "server.py is now ~722 lines — still under the 700-line guideline but trending up. The deferred refactor from iteration_7 remains relevant; routes like csv_import (200+ lines) could move to their own module.",
+    "budgets.py and recurring.py have nearly identical _user() helpers; consider centralising in auth.py (DRY)."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_smeagy_v7.py (created)"
+  ],
+  "success_rate": { "backend": "100% (15/15)", "frontend": "100% on tested flows" },
+  "test_credentials": "demo@example.com / demo1234 for UI; per-session fresh `test_v7_<uuid>@example.com` for destructive Budgets/Recurring API tests so demo's 9 sample txns stay untouched.",
+  "seed_data_creation": "TestRecurring.test_detect_after_csv_seed posts a multipart CSV with 5 monthly NETFLIX rows (2025-08-15..2025-12-15 @ -15.99) + 2 noise rows via /api/csv/import (date_col=Date, description_col=Description, amount_col=Amount). Performed only on a fresh registered user; demo account untouched. Each TestBudgets run also creates a label-scoped + bucket-scoped budget and tears them down via DELETE.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Backend regression file is /app/backend/tests/test_smeagy_v7.py — keep using `export REACT_APP_BACKEND_URL=$(grep ... /app/frontend/.env | cut -d= -f2)` before pytest. CSV import requires Form fields date_col/description_col/amount_col (multipart, NOT JSON). Recurring detection seed expects at least 3 monthly occurrences spanning >=60 days; for tests use 5 charges with stable amounts. Budgets UI testids on /budgets: add-budget-btn, budget-dialog, budget-scope-type, budget-scope-value, budget-amount, budget-threshold, budget-save, budget-{scope_value}, budget-amount-{scope_value}, delete-budget-{scope_value}, confirm-delete-budget. Recurring UI testids: recurring-page, empty-recurring, recurring-refresh, recurring-{key}, promote-{key}. Ledger promote-to-rule fires a sonner toast with 'Save rule' action — toast is timed (6s) and only triggered when a non-null label changes via LabelCombobox to a different value. Benign ResizeObserver console errors on /budgets are NOT a real bug.",
+  "rca of the issue": "No new bugs found. Iteration 6's HIGH MCC '.0' float-cast bug is fixed at /app/backend/server.py:283-291 (cast to str, strip trailing '.0' before passing into labels.suggest_label)."
+}

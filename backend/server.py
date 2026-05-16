@@ -42,6 +42,8 @@ import spending as spending_module
 import shares as shares_module
 import preferences as preferences_module
 import labels as labels_module
+import budgets as budgets_module
+import recurring as recurring_module
 from encryption import encrypt_str, decrypt_str, encrypt_float, decrypt_float
 from storage import init_storage, put_object, get_object, APP_NAME
 from categorize import CATEGORIES
@@ -129,6 +131,8 @@ spending_module.attach_db(db)
 shares_module.attach_db(db)
 preferences_module.attach_db(db)
 labels_module.attach_db(db)
+budgets_module.attach_db(db)
+recurring_module.attach_db(db)
 
 app = FastAPI(title="Smeagy Ledger")
 api = APIRouter(prefix="/api")
@@ -661,6 +665,8 @@ app.include_router(shares_module.mgmt_router)
 app.include_router(shares_module.public_router)
 app.include_router(preferences_module.router)
 app.include_router(labels_module.router)
+app.include_router(budgets_module.router)
+app.include_router(recurring_module.router)
 app.include_router(api)
 
 app.add_middleware(
@@ -689,6 +695,7 @@ async def startup():
     await db.user_sessions.create_index("session_token", unique=True)
     await db.category_rules.create_index([("user_id", 1), ("priority", 1)])
     await db.user_labels.create_index([("user_id", 1), ("name", 1)], unique=True)
+    await db.budgets.create_index([("user_id", 1), ("scope_type", 1), ("scope_value", 1)], unique=True)
     await db.payment_transactions.create_index("session_id", unique=True)
     await db.subscriptions.create_index("user_id", unique=True)
     await db.contacts.create_index([("user_id", 1), ("email", 1)], unique=True)
