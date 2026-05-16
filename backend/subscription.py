@@ -66,12 +66,14 @@ async def is_pro(user_id: str) -> dict:
 
 @router.get("/subscription/plans")
 async def list_plans():
-    """Public plan catalog for the UI to render."""
+    """Public plan catalog for the UI to render. Uses exact 12/6-month math
+    (annual = 12 monthly payments equivalent, six_month = 6) to avoid
+    overstating savings."""
     monthly_price = PLANS["monthly"]["price"]
+    EXACT_MONTHS = {"monthly": 1, "six_month": 6, "annual": 12}
     out = []
     for pid, p in PLANS.items():
-        # Effective monthly cost
-        months = p["days"] / 30.0
+        months = EXACT_MONTHS.get(pid, p["days"] / 30.0)
         monthly_equiv = p["price"] / months
         if pid == "monthly":
             savings_pct = 0
@@ -83,6 +85,7 @@ async def list_plans():
             "label": p["label"],
             "price": p["price"],
             "days": p["days"],
+            "months": months,
             "monthly_equivalent": round(monthly_equiv, 2),
             "savings_pct": savings_pct,
         })

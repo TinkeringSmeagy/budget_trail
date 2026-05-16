@@ -231,6 +231,34 @@ export default function Upload() {
             </div>
           )}
 
+          {/* Categorization breakdown */}
+          {result?.categorization && Object.keys(result.categorization).length > 0 && (
+            <div className="mt-6 text-left bg-[var(--surface)] border border-[var(--border)] p-4" data-testid="categorization-summary">
+              <div className="overline mb-2">How each transaction was categorized</div>
+              <div className="space-y-1 text-xs">
+                {[
+                  ["bank_mapped", "From your bank's category column", "var(--success)"],
+                  ["user_rule", "From your custom rules", "var(--primary)"],
+                  ["builtin", "From built-in keyword rules", "var(--cat-fixed)"],
+                  ["sign_heuristic", "Sign-based fallback (revenue)", "var(--cat-discretionary)"],
+                  ["uncategorized", "Uncategorized — add rules to improve this", "var(--text-secondary)"],
+                ].map(([key, label, color]) => {
+                  const v = result.categorization[key];
+                  if (!v) return null;
+                  return (
+                    <div key={key} className="flex items-center justify-between">
+                      <span className="flex items-center gap-2">
+                        <span className="w-2 h-2 inline-block" style={{ background: color }} />
+                        {label}
+                      </span>
+                      <span className="font-mono-num font-medium">{v}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           <div className="mt-6 flex gap-3 justify-center">
             <Button variant="outline" className="rounded-none" onClick={() => { setStep(1); setFile(null); setPreview(null); setResult(null); }}>Import another</Button>
             <Button className="rounded-none bg-[var(--primary)] hover:bg-[var(--primary-hover)]" onClick={() => navigate("/ledger")} data-testid="goto-ledger">

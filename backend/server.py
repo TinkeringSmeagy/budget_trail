@@ -38,6 +38,9 @@ import rules as rules_module
 import contacts as contacts_module
 import email_service as email_module
 import reports as reports_module
+import spending as spending_module
+import shares as shares_module
+import preferences as preferences_module
 from encryption import encrypt_str, decrypt_str, encrypt_float, decrypt_float
 from storage import init_storage, put_object, get_object, APP_NAME
 from categorize import suggest_category, CATEGORIES, map_bank_category
@@ -121,6 +124,9 @@ rules_module.attach_db(db)
 contacts_module.attach_db(db)
 email_module.attach_db(db)
 reports_module.attach_db(db)
+spending_module.attach_db(db)
+shares_module.attach_db(db)
+preferences_module.attach_db(db)
 
 app = FastAPI(title="Smeagy Ledger")
 api = APIRouter(prefix="/api")
@@ -217,6 +223,7 @@ async def csv_import(
     skip_reasons: dict[str, int] = {}
     skip_samples: list[dict] = []
     batch_fps: set[str] = set()
+    cat_sources: dict[str, int] = {}
 
     def _note_skip(reason: str, row_idx: int, raw_row: dict):
         nonlocal skipped
@@ -253,10 +260,14 @@ async def csv_import(
         batch_fps.add(fp)
         # Bank-provided category takes precedence when valid
         cat = None
+        source = None
         if bank_category_col and bank_category_col in df.columns:
             cat = map_bank_category(row.get(bank_category_col))
+            if cat:
+                source = "bank_mapped"
         if not cat:
-            cat = suggest_category(desc, amt_parsed, user_rules=user_rules)
+            cat, source = suggest_category(desc, amt_parsed, user_rules=user_rules)
+        cat_sources[source] = cat_sources.get(source, 0) + 1
         docs.append({
             "id": str(uuid.uuid4()),
             "user_id": user["user_id"],
@@ -279,6 +290,7 @@ async def csv_import(
         "duplicates_skipped": duplicates,
         "skip_reasons": skip_reasons,
         "skip_samples": skip_samples,
+        "categorization": cat_sources,  # {bank_mapped: N, user_rule: N, builtin: N, sign_heuristic: N, uncategorized: N}
         "filename": file.filename,
     }
 
@@ -293,7 +305,7 @@ async def recategorize_all(user=Depends(get_user)):
     for d in rows:
         desc = decrypt_str(d.get("description_enc")) or ""
         amt = decrypt_float(d.get("amount_enc")) or 0.0
-        new_cat = suggest_category(desc, amt, user_rules=user_rules)
+        new_cat, _ = suggest_category(desc, amt, user_rules=user_rules)
         if new_cat != d.get("category"):
             await db.transactions.update_one(
                 {"id": d["id"], "user_id": user["user_id"]},
@@ -542,6 +554,10 @@ app.include_router(rules_module.router)
 app.include_router(contacts_module.router)
 app.include_router(email_module.router)
 app.include_router(reports_module.router)
+app.include_router(spending_module.router)
+app.include_router(shares_module.mgmt_router)
+app.include_router(shares_module.public_router)
+app.include_router(preferences_module.router)
 app.include_router(api)
 
 app.add_middleware(
@@ -572,6 +588,9 @@ async def startup():
     await db.contacts.create_index([("user_id", 1), ("email", 1)], unique=True)
     await db.email_log.create_index([("user_id", 1), ("sent_at", -1)])
     await db.report_schedules.create_index([("user_id", 1), ("day_of_month", 1)])
+    await db.shares.create_index("token", unique=True)
+    await db.shares.create_index([("user_id", 1), ("created_at", -1)])
+    await db.share_extensions.create_index([("share_id", 1), ("status", 1)])
     # Start daily report scheduler
     try:
         reports_module.start_scheduler()

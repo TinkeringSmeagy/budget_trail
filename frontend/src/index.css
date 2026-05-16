@@ -4,6 +4,7 @@
 
 @import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap");
 @import url("https://api.fontshare.com/v2/css?f[]=cabinet-grotesk@500,700,800,900&display=swap");
+@import url("https://fonts.cdnfonts.com/css/opendyslexic");
 
 :root {
   --bg: #ffffff;
@@ -18,6 +19,74 @@
   --success: #059669;
   --warning: #d97706;
   --danger: #dc2626;
+  --cat-revenue: #059669;
+  --cat-fixed: #1e40af;
+  --cat-discretionary: #d97706;
+  --cat-asset: #6b21a8;
+}
+
+html[data-theme="dark"] {
+  --bg: #0f172a;
+  --surface: #1e293b;
+  --surface-hover: #334155;
+  --border: #334155;
+  --text-primary: #f1f5f9;
+  --text-secondary: #cbd5e1;
+  --text-muted: #64748b;
+  --primary: #818cf8;
+  --primary-hover: #a5b4fc;
+  --success: #34d399;
+  --warning: #fbbf24;
+  --danger: #f87171;
+}
+
+html[data-high-contrast] {
+  --border: #111827;
+  --text-secondary: #111827;
+  --text-muted: #374151;
+}
+html[data-theme="dark"][data-high-contrast] {
+  --border: #f1f5f9;
+  --text-secondary: #f1f5f9;
+}
+html[data-high-contrast] .chip { border-width: 2px; }
+
+html[data-palette="colorblind"] {
+  --cat-revenue: #0072B2;
+  --cat-fixed: #56B4E9;
+  --cat-discretionary: #E69F00;
+  --cat-asset: #CC79A7;
+  --success: #0072B2;
+  --danger: #D55E00;
+  --warning: #E69F00;
+}
+
+html[data-font="dyslexic"] body {
+  font-family: "OpenDyslexic", "Comic Sans MS", system-ui, sans-serif;
+}
+html[data-font="dyslexic"] .font-display,
+html[data-font="dyslexic"] .font-mono-num {
+  font-family: "OpenDyslexic", "Comic Sans MS", system-ui, sans-serif !important;
+}
+
+html[data-text-size="small"] body { font-size: 13px; }
+html[data-text-size="normal"] body { font-size: 14px; }
+html[data-text-size="large"] body { font-size: 16px; }
+html[data-text-size="xlarge"] body { font-size: 18px; }
+
+html[data-reduced-motion] *,
+html[data-reduced-motion] *::before,
+html[data-reduced-motion] *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+}
+
+html[data-underline-links] a { text-decoration: underline; }
+
+:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
 }
 
 html, body, #root {
@@ -32,18 +101,18 @@ body {
   font-feature-settings: "ss01", "cv11";
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  background: var(--bg);
+  color: var(--text-primary);
 }
 
 .font-display {
   font-family: "Cabinet Grotesk", "IBM Plex Sans", sans-serif;
   letter-spacing: -0.02em;
 }
-
 .font-mono-num {
   font-family: "IBM Plex Mono", monospace;
   font-variant-numeric: tabular-nums;
 }
-
 .overline {
   text-transform: uppercase;
   letter-spacing: 0.2em;
@@ -75,6 +144,27 @@ body {
     --ring: 222 100% 33%;
     --radius: 0.25rem;
   }
+  html[data-theme="dark"] {
+    --background: 222 47% 11%;
+    --foreground: 210 40% 96%;
+    --card: 215 33% 17%;
+    --card-foreground: 210 40% 96%;
+    --popover: 215 33% 17%;
+    --popover-foreground: 210 40% 96%;
+    --primary: 232 92% 65%;
+    --primary-foreground: 222 47% 11%;
+    --secondary: 217 19% 27%;
+    --secondary-foreground: 210 40% 96%;
+    --muted: 217 19% 27%;
+    --muted-foreground: 215 20% 65%;
+    --accent: 217 19% 27%;
+    --accent-foreground: 210 40% 96%;
+    --destructive: 0 73% 60%;
+    --destructive-foreground: 222 47% 11%;
+    --border: 217 19% 27%;
+    --input: 217 19% 27%;
+    --ring: 232 92% 65%;
+  }
 }
 
 @layer base {
@@ -82,7 +172,6 @@ body {
   body { @apply bg-background text-foreground; }
 }
 
-/* Reconciliation table styling */
 .ledger-table {
   border-collapse: separate;
   border-spacing: 0;
@@ -101,28 +190,23 @@ body {
   border-bottom: 1px solid var(--border);
   font-size: 13px;
 }
-.ledger-table tr:hover td {
-  background: var(--surface-hover);
-}
+.ledger-table tr:hover td { background: var(--surface-hover); }
 
-/* Number coloring */
 .num-positive { color: var(--success); }
 .num-negative { color: var(--danger); }
 
-/* Category chips */
 .chip {
   display: inline-flex; align-items: center; gap: 4px;
   padding: 2px 8px; border-radius: 3px; font-size: 11px;
   font-weight: 500; text-transform: uppercase; letter-spacing: 0.06em;
   border: 1px solid transparent;
 }
-.chip-revenue { background: #ecfdf5; color: #065f46; border-color: #a7f3d0; }
-.chip-fixed_cost { background: #eff6ff; color: #1e40af; border-color: #bfdbfe; }
-.chip-discretionary { background: #fef3c7; color: #92400e; border-color: #fde68a; }
-.chip-asset { background: #f3e8ff; color: #6b21a8; border-color: #e9d5ff; }
-.chip-uncategorized { background: #f3f4f6; color: #4b5563; border-color: #e5e7eb; }
+.chip-revenue { background: color-mix(in oklab, var(--cat-revenue) 14%, var(--bg)); color: var(--cat-revenue); border-color: var(--cat-revenue); }
+.chip-fixed_cost { background: color-mix(in oklab, var(--cat-fixed) 14%, var(--bg)); color: var(--cat-fixed); border-color: var(--cat-fixed); }
+.chip-discretionary { background: color-mix(in oklab, var(--cat-discretionary) 14%, var(--bg)); color: var(--cat-discretionary); border-color: var(--cat-discretionary); }
+.chip-asset { background: color-mix(in oklab, var(--cat-asset) 14%, var(--bg)); color: var(--cat-asset); border-color: var(--cat-asset); }
+.chip-uncategorized { background: var(--surface); color: var(--text-secondary); border-color: var(--border); }
 
-/* Sidebar active */
 .nav-item {
   display: flex; align-items: center; gap: 10px;
   padding: 10px 14px; color: var(--text-secondary);
@@ -136,7 +220,6 @@ body {
   color: var(--text-primary);
 }
 
-/* Card */
 .kpi-card {
   background: var(--bg);
   border: 1px solid var(--border);
@@ -144,6 +227,6 @@ body {
   transition: transform 150ms, box-shadow 150ms;
 }
 .kpi-card:hover {
-  box-shadow: 0 1px 0 0 var(--border), 4px 4px 0 0 #111827;
+  box-shadow: 0 1px 0 0 var(--border), 4px 4px 0 0 var(--text-primary);
   transform: translate(-2px, -2px);
 }

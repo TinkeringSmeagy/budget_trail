@@ -1,6 +1,7 @@
 import "@/App.css";
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { AuthProvider, useAuth } from "@/context/AuthContext";
+import { PreferencesProvider } from "@/context/PreferencesContext";
 import { Toaster } from "@/components/ui/sonner";
 import Login from "@/pages/Login";
 import Register from "@/pages/Register";
@@ -11,6 +12,10 @@ import UploadPage from "@/pages/Upload";
 import Rules from "@/pages/Rules";
 import Contacts from "@/pages/Contacts";
 import Reports from "@/pages/Reports";
+import Spending from "@/pages/Spending";
+import Shares from "@/pages/Shares";
+import PublicShare from "@/pages/PublicShare";
+import Settings from "@/pages/Settings";
 import Billing from "@/pages/Billing";
 import Layout from "@/components/Layout";
 
@@ -33,13 +38,17 @@ function AppRouter() {
     <Routes>
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
+      <Route path="/share/:token" element={<PublicShare />} />
       <Route element={<ProtectedRoute><Layout /></ProtectedRoute>}>
         <Route path="/dashboard" element={<Dashboard />} />
         <Route path="/ledger" element={<Ledger />} />
+        <Route path="/spending" element={<Spending />} />
         <Route path="/upload" element={<UploadPage />} />
         <Route path="/rules" element={<Rules />} />
         <Route path="/contacts" element={<Contacts />} />
         <Route path="/reports" element={<Reports />} />
+        <Route path="/shares" element={<Shares />} />
+        <Route path="/settings" element={<Settings />} />
         <Route path="/billing" element={<Billing />} />
       </Route>
       <Route path="/" element={<Navigate to="/dashboard" replace />} />
@@ -53,8 +62,10 @@ function App() {
     <div className="App">
       <BrowserRouter>
         <AuthProvider>
-          <AppRouter />
-          <Toaster position="top-right" />
+          <PreferencesProvider>
+            <AppRouter />
+            <Toaster position="top-right" />
+          </PreferencesProvider>
         </AuthProvider>
       </BrowserRouter>
     </div>

@@ -100,15 +100,13 @@ BUILTIN_RULES = [
 ]
 
 
-def suggest_category(description: str, amount: float, user_rules: Iterable[dict] | None = None) -> str:
+def suggest_category(description: str, amount: float, user_rules: Iterable[dict] | None = None) -> tuple[str, str]:
     """
-    Return one of CATEGORIES.
-    user_rules: optional list of {"pattern": "...", "category": "..."} dicts,
-    applied first (in given order). Patterns are case-insensitive substrings OR
-    valid regex. Pure substring tested first.
+    Return (category, source) where source is one of:
+    - 'user_rule', 'builtin', 'sign_heuristic', 'uncategorized'
     """
     if not description:
-        return "uncategorized"
+        return "uncategorized", "uncategorized"
     text = description.lower()
 
     # 1) User-defined rules (priority)
@@ -120,18 +118,18 @@ def suggest_category(description: str, amount: float, user_rules: Iterable[dict]
                 continue
             try:
                 if pat in text or re.search(pat, text):
-                    return cat
+                    return cat, "user_rule"
             except re.error:
                 if pat in text:
-                    return cat
+                    return cat, "user_rule"
 
     # 2) Built-in
     for cat, patterns in BUILTIN_RULES:
         for p in patterns:
             if re.search(p, text):
-                return cat
+                return cat, "builtin"
 
     # 3) Sign heuristic
     if amount > 0:
-        return "revenue"
-    return "uncategorized"
+        return "revenue", "sign_heuristic"
+    return "uncategorized", "uncategorized"

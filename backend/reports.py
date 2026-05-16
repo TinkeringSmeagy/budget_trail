@@ -157,6 +157,11 @@ async def run_now(sched_id: str, request: Request):
     if not doc:
         raise HTTPException(404, "Not found")
     sent = await _send_schedule(doc)
+    if not sent.get("ok"):
+        err = sent.get("error", "unknown")
+        if err == "not_pro":
+            raise HTTPException(402, "Pro subscription required to send reports")
+        raise HTTPException(502, f"Send failed: {err}")
     return sent
 
 

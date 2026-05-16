@@ -1,0 +1,41 @@
+{
+  "summary": "Iteration 5 testing complete. Backend: 25/25 pytest pass covering CSV import categorization counts, Reports /run 402/502 status codes, subscription plans (annual/six_month savings_pct=17), full share CRUD + public endpoints + extension workflow + cross-user isolation, preferences GET/PATCH with enum validation, and spending endpoint shape. Frontend: login, Settings (theme toggle applies data-theme=dark/light immediately on <html>), Spending (KPI cards + page render), Shares (create share, list, multiple shares visible), and Public /share/:token (expired share shows 'Access ended' + auto-opens Request Extension dialog with name/email/days/justification fields) all verified.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {
+        "endpoint": "POST /api/csv/import",
+        "issue": "categorization response only includes keys for sources actually used. Spec asks for all 5 keys (bank_mapped, user_rule, builtin, sign_heuristic, uncategorized) to be present (with 0 for unused). Current implementation returns e.g. {builtin: 2, user_rule: 1, uncategorized: 1} - missing bank_mapped and sign_heuristic when those weren't triggered. Recommend initializing cat_sources with all 5 keys = 0."
+      }
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_smeagy_v5.py",
+    "/app/test_reports/pytest/pytest_results_v5.xml"
+  ],
+  "action_items": [
+    "(Minor) In server.py csv_import, pre-seed cat_sources with all 5 keys = 0 so client always receives the full shape. Current callers/tests have to tolerate missing keys.",
+    "(Optional) PublicShare dialog auto-opens immediately on inactive-share landing; consider showing the metadata block + a primary CTA first instead of auto-opening, to reduce surprise. Not blocking."
+  ],
+  "critical_code_review_comments": [
+    "shares.py reject_extension updates the document BEFORE verifying ownership (lines 256-267). If a non-owner sends the right ext_id/share_id pair, the status is changed to 'rejected' even though the API then returns 403. Reorder: verify ownership first, then perform the update. (Practically low-risk because ext_id is unguessable, but it is a real authorization bug.)",
+    "shares.py extension request endpoint POST /api/share/{token}/extension does not enforce active-share check or any rate limiting. Anyone who knows the token (including a revoked share) can spam pending extension requests. Consider rejecting when share.revoked or already expired beyond a grace period, and/or rate-limit by IP.",
+    "shares.py uses uuid.uuid4().hex + uuid.uuid4().hex[:8] for tokens (40 chars hex) - adequate entropy, but consider using secrets.token_urlsafe for better URL safety / hard-to-confuse characters.",
+    "preferences.py PATCH does not validate body.name length / sanitize - allows any string trimmed. Add max length (e.g. 80) to avoid abuse.",
+    "spending.py _normalize_merchant regex strips trailing digits aggressively (e.g. 'Store 7-11' -> 'Store -'). Acceptable, but consider preserving common brand suffixes."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_smeagy_v5.py (created)"
+  ],
+  "success_rate": {"backend": "100% (25/25)", "frontend": "100% on tested flows"},
+  "test_credentials": "demo@example.com / demo1234 (Pro). Secondary user created at runtime via /api/auth/register for non-Pro isolation tests.",
+  "seed_data_creation": "Tests create their own shares (named TEST_*) and clean up via DELETE in fixture teardown. CSV import test uses nonce-randomized descriptions to avoid duplicate-skip across runs.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Use /app/backend/tests/test_smeagy_v5.py as regression. demo user is Pro with ~460 transactions. To test 502 from reports/run, use any non-allowlisted email (Resend test mode only delivers to nicesmeagol@gmail.com). For cross-user/non-Pro tests, register a new user via POST /api/auth/register. Public share endpoints work without auth. For UI: REACT_APP_BACKEND_URL=https://expense-reconcile-5.preview.emergentagent.com. Auth token stored at localStorage.auth_token (raw string, no quotes)."
+}
