@@ -241,7 +241,7 @@ export default function Labels() {
                   value={editing.keywords}
                   onChange={(e) => setEditing({ ...editing, keywords: e.target.value })}
                   rows={3}
-                  className="w-full text-sm p-2 border border-[var(--border)] rounded-none focus:outline-none focus:ring-1 focus:ring-[var(--primary)] font-mono-num"
+                  className="w-full text-sm p-2 border border-[var(--border)] rounded-md bg-[var(--surface)] text-[var(--text-primary)] focus:outline-none focus:ring-1 focus:ring-[hsl(var(--primary))] font-mono-num"
                   placeholder="kroger, safeway, whole foods"
                   data-testid="label-keywords"
                 />

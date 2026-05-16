@@ -1,2 +1,2 @@
 /* Reset CRA default styles */
-.App { min-height: 100vh; background: #ffffff; }
+.App { min-height: 100vh; background: var(--bg); }

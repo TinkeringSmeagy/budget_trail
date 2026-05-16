@@ -204,3 +204,24 @@ Web app for treating household finances like a business: import bank/credit-card
 - P3: Mobile receipt scanner (OCR → auto-create transaction)
 - P3: Refactor `backend/server.py` (split CSV import + transactions into separate modules)
 - P3: Multi-currency support
+
+## Iteration 8 (2026-02) - UI/UX redesign: cohesive theme + modern cards
+- ✅ **Unified theme tokens** (`index.css`): full light + dark HSL palettes for shadcn and legacy `--bg`/`--surface`/`--text-primary` aliases. All page components react to `data-theme` attribute.
+- ✅ **Modern card recipe** (`.modern-card`, `.modern-card-hover`, `.kpi-card`, `.surface-tint`, `.progress-track`):
+  - 12px border radius, subtle shadow, light inner highlight in dark mode, smooth hover transform
+  - Applied across Ledger desktop table + mobile rows, Dashboard KPIs + P&L statement, Labels grid, Budgets list, Recurring table, Rules form/table, Reports/Contacts/Settings sections, Billing, Upload, Shares
+- ✅ **High-contrast text**: H1 uses IBM Plex Sans (dropped Cabinet Grotesk — thinner strokes rendered fadedly on dark backgrounds). Computed color `rgb(250,250,250)` verified across all pages in dark mode.
+- ✅ **Buttons**: rounded-md primary/outline/destructive variants with consistent hover states (`btn-primary` recipe + shadcn defaults). Ledger trash icon redesigned as a visible button with hover-to-red state. Mobile delete shows text+icon.
+- ✅ **Recharts theming**: bar/pie/line colors swapped to `hsl(var(--cat-*))` so they react to theme + colorblind palette. Tooltip uses `.recharts-default-tooltip` with card styling.
+- ✅ **Mobile**: Ledger mobile cards now use modern-card recipe (rounded, shadow, theme-aware). Sidebar collapses to themed top-bar via existing Layout.
+- ✅ **Fixes from iteration_8 review**: Reports note textarea + Labels keyword textarea had hardcoded white bg → fixed with theme-aware classes. `App.css` hardcoded `#ffffff` → `var(--bg)`. Zero remaining hardcoded white surfaces.
+- ✅ Tests: backend 15/15 regression pass; frontend 100% post-fix (theme/contrast/cards/mobile/regression all verified).
+
+## Backlog (post-iteration 8)
+- P2: Re-categorize background job (handles 1000+ transactions without HTTP timeout)
+- P2: Multi-account/household (invite partner with shared ledger)
+- P2: Alert deliveries (push/email) when budget threshold crossed
+- P3: Mobile receipt scanner (OCR → auto-create transaction)
+- P3: Refactor `backend/server.py` (split CSV import + transactions into separate modules)
+- P3: Multi-currency support
+- P3: Onboarding tour for first-time users

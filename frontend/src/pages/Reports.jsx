@@ -245,7 +245,7 @@ export default function Reports() {
             value={form.note}
             onChange={(e) => setForm({...form, note: e.target.value})}
             placeholder="A friendly message included in the email body"
-            className="w-full text-sm p-2 mt-1 border border-[var(--border)] rounded-none focus:outline-none focus:ring-1 focus:ring-[var(--primary)]"
+            className="w-full text-sm p-2 mt-1 border border-[var(--border)] rounded-md bg-[var(--surface)] text-[var(--text-primary)] focus:outline-none focus:ring-1 focus:ring-[hsl(var(--primary))]"
             data-testid="note-input"
           />
         </div>
