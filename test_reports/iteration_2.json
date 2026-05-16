@@ -1,0 +1,43 @@
+{
+  "summary": "Iteration 2 testing of Smeagy Ledger - 5 new features (CSV dedup, date-range P&L, custom rules, Pro-gated exports, Stripe subscription). Backend pytest: 18/19 passed (test_smeagy_v2.py). One failure: GET /api/subscription/checkout/status/{session_id} returns 500 because emergentintegrations library throws CheckoutError 'No such checkout.session' immediately after the session is created with sk_test_emergent. Frontend e2e flows verified: Dashboard period selector (All time / This month / Last month / Last 3 months / YTD / Custom with date inputs) works; Ledger Export dropdown shows lock/crown icons, clicking CSV/PDF when not Pro redirects to /billing; Billing page renders Free vs Pro $9/mo cards with Upgrade to Pro button; Rules page add+list+delete works (shadcn Select for category); CSV dedup verified end-to-end (re-importing same CSV returns duplicates_skipped=6, imported=0).",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "GET /api/subscription/checkout/status/{session_id}", "issue": "Returns 500 due to uncaught emergentintegrations.payments.stripe.checkout.CheckoutError: 'No such checkout.session: cs_test_...'. Reproduced consistently: POST /subscription/checkout returns 200 with session_id, but immediate or 3-second-delayed GET on that session_id throws CheckoutError. Backend handler does not catch CheckoutError so FastAPI returns 500 instead of a graceful response. This breaks the Billing.jsx polling flow which expects to read payment_status/status JSON.", "priority": "HIGH"}
+    ],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "Billing page polling after Stripe redirect", "issue": "Billing.jsx calls /api/subscription/checkout/status/{session_id} to poll for paid status. Backend returns 500 due to issue above, so the UI would never reflect a completed payment via polling (the webhook-credited path still works in theory but webhook signature verification is also untested).", "affected_selectors": ["/billing page after returning from Stripe"]}
+    ],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_smeagy_v2.py",
+    "/app/test_reports/pytest/pytest_results_v2.xml"
+  ],
+  "action_items": [
+    "Wrap stripe_checkout.get_checkout_status(session_id) in subscription.py:checkout_status with try/except CheckoutError and return a graceful payload (e.g. {payment_status: 'pending', status: 'open'}) or HTTP 502 with detail. Same applies to handle_webhook. Otherwise Billing polling on real Stripe redirects will permanently surface a 500 to users.",
+    "Consider adding ?from/&to params support in Frontend Dashboard request to /pl when Custom range is set (verified in the UI script - request fires with from/to params)."
+  ],
+  "critical_code_review_comments": [
+    "subscription.py: All three Stripe endpoints (checkout_status, stripe_webhook) catch nothing around emergentintegrations calls — uncaught CheckoutError becomes opaque 500. Wrap and return structured error.",
+    "subscription.py:_grant_pro uses datetime.fromisoformat on stored value; OK but inconsistent: some places store str, _grant_pro reads back str. Standardize to ISO8601 string everywhere.",
+    "exports.py /api/export/transactions.csv has no row limit (100000 cap) — fine for now but for very large users consider streaming generator.",
+    "categorize.py user_rules pattern is treated both as substring and regex; documented but a maliciously broad regex (.*) by the user would force-categorize everything. Consider warning UI side.",
+    "server.py /api/csv/import: existing fingerprints fetched once into memory and stored in a set. For users with very large histories this is fine up to ~100k rows; for unbounded growth use indexed query per fingerprint instead.",
+    "server.py: alias 'from' used for query parameter; ensure OpenAPI docs render correctly (FastAPI handles this).",
+    "rules.py response_model RuleOut omits user_id (good, no leakage)."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_smeagy_v2.py"
+  ],
+  "success_rate": {"backend": "94.7% (18/19)", "frontend": "100% on tested flows"},
+  "test_credentials": "demo@example.com / demo1234 (from /app/memory/test_credentials.md)",
+  "seed_data_creation": "Demo user transactions reset & re-imported (6 rows: Salary x2, Rent, Starbucks, Vanguard, Netflix). Multiple TEST_v2_* fresh users registered; one of them was directly granted a Pro subscription in db.subscriptions with expires_at=2099-01-01 to verify Pro-gated CSV/PDF exports (cleaned up in fixture teardown). Demo user also has 2 leftover rules ('Starbucks' -> discretionary, 'amazon' -> asset) visible on Rules UI.",
+  "retest_needed": true,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Use /app/backend/tests/test_smeagy_v2.py for regression on iteration 2 features. The single failing test (TestSubscription.test_checkout_creates_session) reflects a real backend bug: emergentintegrations stripe.checkout.get_checkout_status fails for freshly-created sessions made with STRIPE_API_KEY=sk_test_emergent. After main agent wraps the call, change assertion to `r2.status_code in (200, 502)` or assert the wrapped response shape. Pro export tests use direct mongo insert in db.subscriptions (fixture pro_user). PDF magic bytes %PDF and content-type application/pdf both verified.",
+  "rca of the issue": "Reproduction: (1) login as any user, (2) POST /api/subscription/checkout {origin_url} -> 200 with cs_test_<id>, (3) GET /api/subscription/checkout/status/cs_test_<id> -> 500. Backend log shows 'CheckoutError: Failed to retrieve session status: ... No such checkout.session: cs_test_a1...' raised from emergentintegrations/payments/stripe/checkout.py:202. Root cause: subscription.py:125 calls await stripe_checkout.get_checkout_status(session_id) without exception handling. The sk_test_emergent shared key apparently cannot retrieve sessions it just created (or session IDs returned to client differ from Stripe's). Mitigation: try/except CheckoutError around the call and return a safe pending payload so frontend can keep polling or surface a friendly error."
+}

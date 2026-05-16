@@ -1,4 +1,5 @@
 import { useEffect, useState, useRef } from "react";
+import { useNavigate } from "react-router-dom";
 import api, { API } from "@/lib/api";
 import { CategoryChip } from "@/components/CategoryChip";
 import {
@@ -7,8 +8,11 @@ import {
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem,
+} from "@/components/ui/dropdown-menu";
 import { toast } from "sonner";
-import { Paperclip, MagnifyingGlass, Trash, X } from "@phosphor-icons/react";
+import { Paperclip, MagnifyingGlass, Trash, X, DownloadSimple, Lock, Crown } from "@phosphor-icons/react";
 
 const CATS = ["revenue", "fixed_cost", "discretionary", "asset", "uncategorized"];
 
@@ -16,12 +20,47 @@ const fmt = (n) =>
   new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(n || 0);
 
 export default function Ledger() {
+  const navigate = useNavigate();
   const [rows, setRows] = useState([]);
   const [filterCat, setFilterCat] = useState("all");
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [previewUrl, setPreviewUrl] = useState(null);
+  const [isPro, setIsPro] = useState(false);
   const fileInputs = useRef({});
+
+  useEffect(() => {
+    api.get("/subscription/status").then(({ data }) => setIsPro(!!data.active)).catch(() => {});
+  }, []);
+
+  const doExport = async (kind) => {
+    if (!isPro) {
+      toast.info("Tax-Ready Export is a Pro feature");
+      navigate("/billing");
+      return;
+    }
+    try {
+      const url = kind === "csv" ? "/export/transactions.csv" : "/export/pl.pdf";
+      const resp = await api.get(url, { responseType: "blob" });
+      const blob = new Blob([resp.data], { type: kind === "csv" ? "text/csv" : "application/pdf" });
+      const blobUrl = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = blobUrl;
+      a.download = kind === "csv" ? "smeagy-transactions.csv" : "smeagy-pl.pdf";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
+      toast.success(`${kind.toUpperCase()} exported`);
+    } catch (err) {
+      if (err.response?.status === 402) {
+        toast.error("Pro subscription required");
+        navigate("/billing");
+      } else {
+        toast.error("Export failed");
+      }
+    }
+  };
 
   const load = async () => {
     setLoading(true);
@@ -86,6 +125,22 @@ export default function Ledger() {
           <div className="overline">Transactions</div>
           <h1 className="font-display font-bold text-4xl tracking-tight leading-none mt-2">Ledger</h1>
         </div>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="outline" className="rounded-none" data-testid="export-menu">
+              <DownloadSimple size={14} className="mr-2" /> Export
+              {!isPro && <Lock size={11} className="ml-2 text-[var(--text-secondary)]" />}
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent className="rounded-none">
+            <DropdownMenuItem onClick={() => doExport("csv")} data-testid="export-csv">
+              <DownloadSimple size={14} className="mr-2" /> Transactions CSV {!isPro && <Crown size={12} className="ml-auto text-[var(--primary)]" />}
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => doExport("pdf")} data-testid="export-pdf">
+              <DownloadSimple size={14} className="mr-2" /> P&amp;L Statement PDF {!isPro && <Crown size={12} className="ml-auto text-[var(--primary)]" />}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
 
       {/* Filters */}

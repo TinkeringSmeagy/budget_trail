@@ -8,6 +8,8 @@ import AuthCallback from "@/pages/AuthCallback";
 import Dashboard from "@/pages/Dashboard";
 import Ledger from "@/pages/Ledger";
 import UploadPage from "@/pages/Upload";
+import Rules from "@/pages/Rules";
+import Billing from "@/pages/Billing";
 import Layout from "@/components/Layout";
 
 function ProtectedRoute({ children }) {
@@ -33,6 +35,8 @@ function AppRouter() {
         <Route path="/dashboard" element={<Dashboard />} />
         <Route path="/ledger" element={<Ledger />} />
         <Route path="/upload" element={<UploadPage />} />
+        <Route path="/rules" element={<Rules />} />
+        <Route path="/billing" element={<Billing />} />
       </Route>
       <Route path="/" element={<Navigate to="/dashboard" replace />} />
       <Route path="*" element={<Navigate to="/dashboard" replace />} />

@@ -6,9 +6,28 @@ import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend,
   PieChart, Pie, Cell,
 } from "recharts";
+import {
+  Select, SelectTrigger, SelectValue, SelectContent, SelectItem,
+} from "@/components/ui/select";
+import { Input } from "@/components/ui/input";
 
 const fmt = (n) =>
   new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(n || 0);
+
+function presetRange(preset) {
+  const today = new Date();
+  const y = today.getFullYear();
+  const m = today.getMonth();
+  const iso = (d) => d.toISOString().slice(0, 10);
+  switch (preset) {
+    case "this_month": return { from: iso(new Date(y, m, 1)), to: iso(new Date(y, m + 1, 0)) };
+    case "last_month": return { from: iso(new Date(y, m - 1, 1)), to: iso(new Date(y, m, 0)) };
+    case "last_3":     return { from: iso(new Date(y, m - 2, 1)), to: iso(new Date(y, m + 1, 0)) };
+    case "ytd":        return { from: `${y}-01-01`, to: iso(today) };
+    case "all":        return { from: "", to: "" };
+    default:           return { from: "", to: "" };
+  }
+}
 
 function Kpi({ label, value, sub, icon: Icon, accent }) {
   return (
@@ -26,19 +45,35 @@ function Kpi({ label, value, sub, icon: Icon, accent }) {
 export default function Dashboard() {
   const [pl, setPl] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [preset, setPreset] = useState("all");
+  const [range, setRange] = useState({ from: "", to: "" });
 
-  useEffect(() => {
-    (async () => {
-      try {
-        const { data } = await api.get("/pl");
-        setPl(data);
-      } finally {
-        setLoading(false);
-      }
-    })();
-  }, []);
+  const fetchPl = async (r) => {
+    setLoading(true);
+    try {
+      const params = {};
+      if (r.from) params.from = r.from;
+      if (r.to) params.to = r.to;
+      const { data } = await api.get("/pl", { params });
+      setPl(data);
+    } finally {
+      setLoading(false);
+    }
+  };
 
-  if (loading) return <div className="p-8 overline">Loading P&amp;L…</div>;
+  useEffect(() => { fetchPl(range); /* eslint-disable-next-line */ }, []);
+
+  const applyPreset = (p) => {
+    setPreset(p);
+    if (p === "custom") return;
+    const r = presetRange(p);
+    setRange(r);
+    fetchPl(r);
+  };
+
+  const applyCustom = () => fetchPl(range);
+
+  if (loading && !pl) return <div className="p-8 overline">Loading P&amp;L…</div>;
 
   const t = pl?.totals || {};
   const monthly = pl?.monthly || [];
@@ -51,15 +86,53 @@ export default function Dashboard() {
 
   return (
     <div className="p-8 max-w-[1400px]" data-testid="dashboard-page">
-      <div className="flex items-end justify-between mb-8">
+      <div className="flex flex-wrap items-end justify-between gap-6 mb-8">
         <div>
           <div className="overline">P&amp;L Statement</div>
           <h1 className="font-display font-bold text-4xl sm:text-5xl tracking-tight leading-none mt-2">
             Household P&amp;L
           </h1>
           <p className="text-sm text-[var(--text-secondary)] mt-2">
-            Across {pl?.transaction_count || 0} transactions · all time
+            Across {pl?.transaction_count || 0} transactions
+            {range.from || range.to ? ` · ${range.from || "…"} → ${range.to || "…"}` : " · all time"}
           </p>
+        </div>
+
+        {/* Date range filter */}
+        <div className="flex flex-wrap items-end gap-2" data-testid="date-range-controls">
+          <div>
+            <div className="overline mb-1">Period</div>
+            <Select value={preset} onValueChange={applyPreset}>
+              <SelectTrigger className="rounded-none w-40" data-testid="period-preset"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All time</SelectItem>
+                <SelectItem value="this_month">This month</SelectItem>
+                <SelectItem value="last_month">Last month</SelectItem>
+                <SelectItem value="last_3">Last 3 months</SelectItem>
+                <SelectItem value="ytd">Year to date</SelectItem>
+                <SelectItem value="custom">Custom…</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          {preset === "custom" && (
+            <>
+              <div>
+                <div className="overline mb-1">From</div>
+                <Input type="date" className="rounded-none h-9" value={range.from} onChange={(e) => setRange({...range, from: e.target.value})} data-testid="date-from" />
+              </div>
+              <div>
+                <div className="overline mb-1">To</div>
+                <Input type="date" className="rounded-none h-9" value={range.to} onChange={(e) => setRange({...range, to: e.target.value})} data-testid="date-to" />
+              </div>
+              <button
+                onClick={applyCustom}
+                className="h-9 px-4 bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-xs font-medium"
+                data-testid="apply-range-button"
+              >
+                Apply
+              </button>
+            </>
+          )}
         </div>
       </div>
 

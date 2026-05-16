@@ -57,7 +57,8 @@ export default function Upload() {
       const { data } = await api.post("/csv/import", fd, {
         headers: { "Content-Type": "multipart/form-data" },
       });
-      toast.success(`Imported ${data.imported} transactions (${data.skipped} skipped)`);
+      const dupMsg = data.duplicates_skipped ? ` · ${data.duplicates_skipped} duplicates skipped` : "";
+      toast.success(`Imported ${data.imported} transactions (${data.skipped} skipped${dupMsg})`);
       setStep(3);
     } catch (e) {
       toast.error(e.response?.data?.detail || "Import failed");

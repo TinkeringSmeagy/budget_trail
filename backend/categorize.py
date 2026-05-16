@@ -1,15 +1,15 @@
 """
-Heuristic auto-categorization for household transactions.
+Heuristic + user-defined auto-categorization for household transactions.
 Business-style classification:
-- revenue: salary, paycheck, dividends, interest_in
-- fixed_cost: rent, mortgage, utilities, insurance, subscriptions
-- discretionary: dining, entertainment, shopping, travel
-- asset: investments, savings, property, equipment purchases
-- uncategorized: default
+- revenue, fixed_cost, discretionary, asset, uncategorized
 """
 import re
+from typing import Iterable
 
-RULES = [
+CATEGORIES = ["revenue", "fixed_cost", "discretionary", "asset", "uncategorized"]
+
+# Built-in fallback rules (after user-defined rules)
+BUILTIN_RULES = [
     ("revenue", [
         r"\bsalary\b", r"\bpayroll\b", r"\bpaycheck\b", r"\bdeposit\b",
         r"\bdividend", r"\binterest credit\b", r"\brefund\b", r"\bbonus\b",
@@ -36,19 +36,39 @@ RULES = [
     ]),
 ]
 
-CATEGORIES = ["revenue", "fixed_cost", "discretionary", "asset", "uncategorized"]
 
-
-def suggest_category(description: str, amount: float) -> str:
-    """Return one of CATEGORIES based on description+amount sign."""
+def suggest_category(description: str, amount: float, user_rules: Iterable[dict] | None = None) -> str:
+    """
+    Return one of CATEGORIES.
+    user_rules: optional list of {"pattern": "...", "category": "..."} dicts,
+    applied first (in given order). Patterns are case-insensitive substrings OR
+    valid regex. Pure substring tested first.
+    """
     if not description:
         return "uncategorized"
     text = description.lower()
-    for cat, patterns in RULES:
+
+    # 1) User-defined rules (priority)
+    if user_rules:
+        for r in user_rules:
+            pat = (r.get("pattern") or "").strip().lower()
+            cat = r.get("category")
+            if not pat or cat not in CATEGORIES:
+                continue
+            try:
+                if pat in text or re.search(pat, text):
+                    return cat
+            except re.error:
+                if pat in text:
+                    return cat
+
+    # 2) Built-in
+    for cat, patterns in BUILTIN_RULES:
         for p in patterns:
             if re.search(p, text):
                 return cat
-    # Heuristic by sign: positive credits to revenue, negative to discretionary
+
+    # 3) Sign heuristic
     if amount > 0:
         return "revenue"
     return "uncategorized"

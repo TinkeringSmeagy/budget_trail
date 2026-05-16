@@ -13,6 +13,7 @@ import os
 import io
 import csv
 import uuid
+import hashlib
 import logging
 from datetime import datetime, timezone
 from pathlib import Path
@@ -30,15 +31,27 @@ ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / ".env")
 
 import auth as auth_module
+import subscription as subscription_module
+import exports as exports_module
+import rules as rules_module
 from encryption import encrypt_str, decrypt_str, encrypt_float, decrypt_float
 from storage import init_storage, put_object, get_object, APP_NAME
 from categorize import suggest_category, CATEGORIES
+
+
+def _fingerprint(user_id: str, date_iso: str, desc: str, amount: float) -> str:
+    """Stable hash for dedup."""
+    raw = f"{user_id}|{date_iso}|{desc.strip().lower()}|{amount:.2f}"
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
 # Setup
 mongo_url = os.environ["MONGO_URL"]
 client = AsyncIOMotorClient(mongo_url)
 db = client[os.environ["DB_NAME"]]
 auth_module.attach_db(db)
+subscription_module.attach_db(db)
+exports_module.attach_db(db)
+rules_module.attach_db(db)
 
 app = FastAPI(title="Smeagy Ledger")
 api = APIRouter(prefix="/api")
@@ -119,8 +132,19 @@ async def csv_import(
     if missing:
         raise HTTPException(400, f"Missing columns: {missing}")
 
+    # Load user-defined rules (applied before built-ins)
+    user_rules = await rules_module.fetch_user_rules(user["user_id"])
+
+    # Existing fingerprints for dedup
+    existing = await db.transactions.find(
+        {"user_id": user["user_id"]}, {"_id": 0, "fingerprint": 1}
+    ).to_list(length=100000)
+    existing_fps = {d["fingerprint"] for d in existing if d.get("fingerprint")}
+
     docs = []
     skipped = 0
+    duplicates = 0
+    batch_fps: set[str] = set()
     for _, row in df.iterrows():
         try:
             d_raw = str(row[date_col])
@@ -131,11 +155,17 @@ async def csv_import(
                 skipped += 1
                 continue
             date_iso = d_parsed.date().isoformat()
-            cat = suggest_category(desc, amt)
+            fp = _fingerprint(user["user_id"], date_iso, desc, amt)
+            if fp in existing_fps or fp in batch_fps:
+                duplicates += 1
+                continue
+            batch_fps.add(fp)
+            cat = suggest_category(desc, amt, user_rules=user_rules)
             docs.append({
                 "id": str(uuid.uuid4()),
                 "user_id": user["user_id"],
                 "date": date_iso,
+                "fingerprint": fp,
                 "description_enc": encrypt_str(desc),
                 "amount_enc": encrypt_float(amt),
                 "category": cat,
@@ -150,7 +180,32 @@ async def csv_import(
 
     if docs:
         await db.transactions.insert_many(docs)
-    return {"imported": len(docs), "skipped": skipped, "filename": file.filename}
+    return {
+        "imported": len(docs),
+        "skipped": skipped,
+        "duplicates_skipped": duplicates,
+        "filename": file.filename,
+    }
+
+
+# Re-apply user rules to existing uncategorized transactions
+@api.post("/transactions/recategorize")
+async def recategorize_all(user=Depends(get_user)):
+    user_rules = await rules_module.fetch_user_rules(user["user_id"])
+    cursor = db.transactions.find({"user_id": user["user_id"]}, {"_id": 0})
+    rows = await cursor.to_list(length=100000)
+    updated = 0
+    for d in rows:
+        desc = decrypt_str(d.get("description_enc")) or ""
+        amt = decrypt_float(d.get("amount_enc")) or 0.0
+        new_cat = suggest_category(desc, amt, user_rules=user_rules)
+        if new_cat != d.get("category"):
+            await db.transactions.update_one(
+                {"id": d["id"], "user_id": user["user_id"]},
+                {"$set": {"category": new_cat}},
+            )
+            updated += 1
+    return {"updated": updated, "scanned": len(rows)}
 
 
 # -------- Transactions --------
@@ -290,14 +345,27 @@ async def delete_receipt(receipt_id: str, user=Depends(get_user)):
 
 # -------- P&L Summary --------
 @api.get("/pl")
-async def pl_summary(user=Depends(get_user), month: Optional[str] = Query(None)):
+async def pl_summary(
+    user=Depends(get_user),
+    month: Optional[str] = Query(None),
+    from_: Optional[str] = Query(None, alias="from"),
+    to: Optional[str] = Query(None),
+):
     """
-    Returns P&L summary. If `month` (YYYY-MM) provided, filters to that month.
-    Distinguishes revenue, fixed_cost, discretionary, asset, uncategorized.
+    Returns P&L summary. Filter via:
+      - month=YYYY-MM    (single month, legacy)
+      - from=YYYY-MM-DD &/ to=YYYY-MM-DD  (range)
     """
     q = {"user_id": user["user_id"]}
     if month:
         q["date"] = {"$regex": f"^{month}"}
+    elif from_ or to:
+        rng = {}
+        if from_:
+            rng["$gte"] = from_
+        if to:
+            rng["$lte"] = to
+        q["date"] = rng
     cursor = db.transactions.find(q, {"_id": 0})
     rows = await cursor.to_list(length=10000)
 
@@ -341,6 +409,9 @@ async def pl_summary(user=Depends(get_user), month: Optional[str] = Query(None))
 
 # -------- Mount routers + middleware --------
 app.include_router(auth_module.router)
+app.include_router(subscription_module.router)
+app.include_router(exports_module.router)
+app.include_router(rules_module.router)
 app.include_router(api)
 
 app.add_middleware(
@@ -362,8 +433,12 @@ async def startup():
     # Indices
     await db.transactions.create_index([("user_id", 1), ("date", -1)])
     await db.transactions.create_index([("user_id", 1), ("category", 1)])
+    await db.transactions.create_index([("user_id", 1), ("fingerprint", 1)])
     await db.users.create_index("email", unique=True)
     await db.user_sessions.create_index("session_token", unique=True)
+    await db.category_rules.create_index([("user_id", 1), ("priority", 1)])
+    await db.payment_transactions.create_index("session_id", unique=True)
+    await db.subscriptions.create_index("user_id", unique=True)
 
 
 @app.on_event("shutdown")
