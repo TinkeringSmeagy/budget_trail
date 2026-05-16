@@ -99,3 +99,21 @@ Web app for treating household finances like a business: import bank/credit-card
   - Reply-To set to sender's account email
 - ✅ 19/19 v3 tests pass (`test_smeagy_v3.py`)
 - ⚠️ Resend test-mode caveat: only verified account owner email can receive until a domain is verified at resend.com/domains; backend surfaces a clear 502 message and UI catches and surfaces it
+
+## Iteration 4 (2026-02) - Import bug fix + 4 features + monetization tiers
+- ✅ **CSV Import bug fixed**: Robust parsers for amounts (`- $18.94`, `+ $10.37`, `(45.00)`, currency symbols, etc.) and dates (`PENDING - MM/DD/YYYY` prefix stripped); now imports user's real 453-row CSV with 0 skips. Skip reasons + sample rows returned in response and shown in UI.
+- ✅ **Bank-category auto-mapping**: Optional 4th column in Upload wizard; maps bank's labels (Groceries → discretionary, Loans → fixed_cost, Deposits → revenue, etc.)
+- ✅ **Reports page** (sidebar) with scheduled monthly P&L emails:
+  - Day of month + period (last_month / month-to-date / year-to-date)
+  - Recipients + CC chips + saved-contact quick add + note
+  - Enable/disable toggle, "Send now", last_run status
+  - APScheduler daily 06:00 UTC; Pro-gated execution (Free users can create, scheduler skips with `last_status='skipped_not_pro'`)
+- ✅ **Email dialog date range**: Period preset (Last month default), This month, Last 3, YTD, All time, Custom date pickers
+- ✅ **Mobile responsive**: Sidebar collapses to drawer + hamburger below md; Ledger desktop table → mobile card layout
+- ✅ **3-tier Stripe pricing**: Monthly $9 / 6 months $45 (save 17%) / Annual $90 (save 18%); fixed server-side, public `/api/subscription/plans` catalog
+- ✅ 12/12 backend tests pass (`test_smeagy_v4.py`)
+
+## Backlog
+- P1: Auto-categorization confidence indicator (bank-mapped vs auto-suggested vs uncategorized counts in import response)
+- P1: 402/502 status codes on /reports/{id}/run (currently always 200 + body flag)
+- P2: UTC-safe date math for email period presets

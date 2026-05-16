@@ -151,6 +151,25 @@ export default function Upload() {
             ))}
           </div>
 
+          {/* Optional bank category column */}
+          <div>
+            <div className="overline mb-1">
+              Bank category column <span className="text-[var(--text-secondary)] normal-case tracking-normal">(optional · auto-classify using your bank's labels)</span>
+            </div>
+            <Select
+              value={mapping.bank_category_col || "__NONE__"}
+              onValueChange={(v) => setMapping({...mapping, bank_category_col: v === "__NONE__" ? "" : v})}
+            >
+              <SelectTrigger className="rounded-none" data-testid="map-bank_category_col">
+                <SelectValue placeholder="— None (use built-in rules) —" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="__NONE__">— None (use built-in rules) —</SelectItem>
+                {preview.columns.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+
           {/* Sample preview */}
           <div className="border border-[var(--border)] overflow-x-auto">
             <table className="w-full ledger-table">
