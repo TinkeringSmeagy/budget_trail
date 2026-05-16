@@ -223,7 +223,10 @@ async def csv_import(
     skip_reasons: dict[str, int] = {}
     skip_samples: list[dict] = []
     batch_fps: set[str] = set()
-    cat_sources: dict[str, int] = {}
+    cat_sources: dict[str, int] = {
+        "bank_mapped": 0, "user_rule": 0, "builtin": 0,
+        "sign_heuristic": 0, "uncategorized": 0,
+    }
 
     def _note_skip(reason: str, row_idx: int, raw_row: dict):
         nonlocal skipped

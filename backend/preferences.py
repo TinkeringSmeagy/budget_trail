@@ -98,7 +98,7 @@ async def update_prefs(body: PrefsIn, request: Request):
         prefs_update["underline_links"] = bool(body.underline_links)
 
     if body.name is not None:
-        name = body.name.strip()
+        name = body.name.strip()[:80]  # cap length
         if name:
             update_set["name"] = name
 

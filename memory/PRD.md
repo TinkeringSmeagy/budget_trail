@@ -117,3 +117,27 @@ Web app for treating household finances like a business: import bank/credit-card
 - P1: Auto-categorization confidence indicator (bank-mapped vs auto-suggested vs uncategorized counts in import response)
 - P1: 402/502 status codes on /reports/{id}/run (currently always 200 + body flag)
 - P2: UTC-safe date math for email period presets
+
+## Iteration 5 (2026-02) - Sharing + Spending + Accessibility
+- ✅ **Categorization source counts** in import response (bank_mapped/user_rule/builtin/sign_heuristic/uncategorized, always 5 keys)
+- ✅ **Reports /run** now returns proper 402 (not Pro) / 502 (Resend failure) status codes
+- ✅ **Annual pricing math** corrected: uses exact 12-month equivalence (17% savings, was 18%)
+- ✅ **Shared dashboard links** (Pro):
+  - `/api/shares` mgmt + `/api/share/{token}` public — read-only ledger/P&L/spending + CSV/PDF download
+  - 30-day default expiry, owner can extend/revoke/regenerate, allow_download toggle
+  - Accountant extension request workflow: POST justification → owner approves/rejects (rate-limited 3 pending)
+  - Auth bug fix: reject_extension now verifies ownership before state change
+  - Expired view auto-prompts extension request
+- ✅ **Spending analysis** (`/api/spending` + shared `/api/share/{token}/spending`):
+  - Top 15 merchants by total, by-category, monthly trend
+  - Frontend Spending page with toggle (bar/donut/line) per chart
+- ✅ **Profile & Settings page**:
+  - Theme: Light / Dark / System (immediate apply via html data-theme)
+  - Text size: small / normal / large / xlarge
+  - Accessibility: dyslexic font (OpenDyslexic), high contrast, color-blind safe palette (deuteranopia/protanopia), reduce motion (also honors OS prefers-reduced-motion), underline links
+  - Stored in user document, synced across devices
+- ✅ 25/25 backend tests pass (`test_smeagy_v5.py`); frontend flows verified by testing agent
+
+## Security notes
+- Share tokens: 40-char hex (uuid4 x2). Adequate entropy; rate-limited extension requests.
+- Preferences validation: enum-strict for theme/font/palette/text_size; name capped at 80 chars.

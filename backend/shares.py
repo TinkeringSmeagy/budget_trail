@@ -253,18 +253,18 @@ async def approve_extension(share_id: str, ext_id: str, request: Request):
 @mgmt_router.post("/{share_id}/extensions/{ext_id}/reject")
 async def reject_extension(share_id: str, ext_id: str, request: Request):
     user = await _user(request)
+    # Verify ownership FIRST before any state change
+    share = await _db.shares.find_one(
+        {"id": share_id, "user_id": user["user_id"]}, {"_id": 0, "id": 1}
+    )
+    if not share:
+        raise HTTPException(404, "Share not found")
     res = await _db.share_extensions.update_one(
         {"id": ext_id, "share_id": share_id},
         {"$set": {"status": "rejected", "reviewed_at": datetime.now(timezone.utc).isoformat()}},
     )
     if res.matched_count == 0:
         raise HTTPException(404, "Extension request not found")
-    # Verify ownership
-    share = await _db.shares.find_one(
-        {"id": share_id, "user_id": user["user_id"]}, {"_id": 0, "id": 1}
-    )
-    if not share:
-        raise HTTPException(403, "Not your share")
     return {"ok": True}
 
 
@@ -425,10 +425,17 @@ async def share_export_pdf(token: str):
 
 @public_router.post("/{token}/extension")
 async def request_extension(token: str, body: ExtensionRequestIn):
-    """Accountant requests an extension. No auth required."""
+    """Accountant requests an extension. No auth required.
+    Rate-limited to max 3 pending requests per share."""
     share = await _db.shares.find_one({"token": token}, {"_id": 0})
     if not share:
         raise HTTPException(404, "Share link not found")
+    # Rate limit: cap pending requests so token leak can't be spammed
+    pending = await _db.share_extensions.count_documents(
+        {"share_id": share["id"], "status": "pending"}
+    )
+    if pending >= 3:
+        raise HTTPException(429, "Too many pending requests; ask the owner to review existing ones")
     ext_id = str(uuid.uuid4())
     now = datetime.now(timezone.utc)
     await _db.share_extensions.insert_one({
