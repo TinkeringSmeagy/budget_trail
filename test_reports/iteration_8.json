@@ -1,0 +1,40 @@
+{
+  "summary": "Iteration 8 — UI/UX redesign verification. Backend regression PASS (15/15, /app/backend/tests/test_smeagy_v7.py). Theme system works correctly: data-theme attribute toggles between 'light' and 'dark' on the <html> element from /settings; body bg/color, h1 color and IBM Plex Sans font confirmed via window.getComputedStyle (NOT screenshot). All 12 in-app pages (/dashboard, /ledger, /spending, /budgets, /recurring, /labels, /rules, /reports, /contacts, /sharing, /billing, /upload) render with body bg rgb(9,9,11) and text rgb(250,250,250) in dark mode and rgb(250,250,250)/rgb(9,9,11) in light mode. H1 headings on every page report computed color rgb(250,250,250) — the faded look in JPEG screenshots is a Playwright/JPEG subpixel artifact, NOT a real contrast issue (verified). Modern-card recipe applied across pages: Ledger desktop table is wrapped in a div.modern-card (borderRadius 12px, box-shadow present, border 1px solid rgb(44,44,48)); Budgets list cards same; mobile Ledger renders 453 modern-card rows with rounded corners, shadow, dark bg rgb(19,19,22); sidebar collapses to top bar on 390×844. Hardcoded bg-white / text-black usages in src/pages and src/components: ZERO. TWO real issues found: (1) /app/frontend/src/App.css line 2 still has `.App { background:#ffffff; }` — although currently hidden behind Layout's themed inner wrapper, it is a hardcoded white surface contradicting the unified theme; (2) /app/frontend/src/pages/Reports.jsx 'Note (optional)' <textarea data-testid=note-input> has NO explicit background — browser default rgb(255,255,255) wins, while computed text color is rgb(250,250,250) → text typed by the user is white-on-white and INVISIBLE in dark mode. Functional flows verified live on demo@example.com: login OK, theme switch (light↔dark) OK, page navigation OK, Ledger renders 453 rows, Budgets list shows 2 modern-cards, mobile Ledger cards render correctly, sidebar mobile collapse works. Two 401s in console come from the post-logout fetch race (benign, same as prior iterations). No new functional regressions.",
+  "backend_issues": { "critical": [], "minor": [] },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Reports → Note textarea", "issue": "Background not set; in dark mode this renders rgb(255,255,255) bg with rgb(250,250,250) text — user-typed text is invisible (white-on-white). Add `bg-[var(--surface)] text-[var(--fg)]` to the className on /app/frontend/src/pages/Reports.jsx line 248.", "selector": "[data-testid=\"note-input\"]", "priority": "HIGH"},
+      {"component": "App root", "issue": "/app/frontend/src/App.css line 2 has `.App { min-height:100vh; background:#ffffff; }` — a hardcoded white surface. Currently hidden behind Layout's themed wrapper so not visible, but it violates the 'no hardcoded white surfaces' acceptance criterion and could leak through if any descendant becomes transparent. Either remove `background:#ffffff;` or change to `background: var(--bg);`.", "selector": "div.App", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Upload page (/upload)", "issues": ["modern_card_count is 0 — the file-drop zone uses a plain bordered div instead of the .modern-card recipe (rounded corners/shadow). Visually still renders correctly in dark mode but is inconsistent with other pages."]},
+      {"screen": "Reports submit/Save Schedule button", "issues": ["At /reports the primary 'Save Schedule' submit button sits at the bottom-right of the New Schedule card and appears very low-contrast in dark mode (looks blended with the card surface) — verify the .bg-[var(--primary)] var resolves to a strong colour in dark theme."]}
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_smeagy_v7.py",
+    "/app/test_reports/pytest/pytest_v8.xml"
+  ],
+  "action_items": [
+    "HIGH: Fix Reports textarea contrast — add `bg-[var(--surface)] text-[var(--fg)]` (or just `bg-[var(--bg)]`) to /app/frontend/src/pages/Reports.jsx line 248 textarea className. Currently invisible white-on-white in dark mode.",
+    "MEDIUM: Remove or theme-ify the hardcoded `background:#ffffff` in /app/frontend/src/App.css line 2 — use `background: var(--bg);` or just remove the line.",
+    "LOW: Wrap the /upload file-drop zone in the .modern-card recipe for visual consistency with the other pages.",
+    "LOW (verify): Confirm Reports 'Save Schedule' primary button bg-[var(--primary)] resolves to a clearly-visible colour against the dark card; if it's the same accent as the card tint it'll look faded."
+  ],
+  "critical_code_review_comments": [
+    "/app/frontend/src/App.css remains a CRA leftover with a hardcoded white surface — small but pollutes the otherwise clean token system.",
+    "Reports.jsx textarea uses a raw <textarea> element instead of the shadcn <Textarea/> component used elsewhere; that's why the theme tokens don't apply. Migrating to the shadcn component (or adding bg-[var(--surface)] explicitly) would also fix the dark-mode contrast bug above.",
+    "All 14 page files now use bg-[var(--surface)] tokens consistently — confirmed via `grep -rln 'bg-white\\|text-black' src/` returning 0 matches. Good adherence to the redesign spec.",
+    "Mobile Ledger renders 453 modern-card rows in a single scroll — fine for demo but each card is a separate node + Radix combobox. Consider react-virtual or windowing if accounts grow beyond ~1k rows.",
+    "Backend code review carried over from iteration 7 (budgets._compute_spent revenue handling, recurring.py group-by-desc_norm consistency, server.py size trending up) remains unresolved but is unchanged by this iteration."
+  ],
+  "updated_files": [],
+  "success_rate": { "backend": "100% (15/15)", "frontend": "95% — theme/contrast/cards/mobile/regression all pass; 2 hardcoded-white findings noted" },
+  "test_credentials": "demo@example.com / demo1234 used live for all UI checks. No destructive ops on demo account.",
+  "seed_data_creation": "None this iteration. Pytest run against backend used previously-seeded fixture flow in test_smeagy_v7.py (creates per-session `test_v7_<uuid>@example.com` users).",
+  "retest_needed": true,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Iteration 8 redesign verification. KEY EVIDENCE captured via window.getComputedStyle (definitive, NOT screenshots): body.bg=rgb(9,9,11) and body.color=rgb(250,250,250) in dark; reverses in light. document.documentElement.dataset.theme toggles via [data-testid=theme-light|theme-dark|theme-system] on /settings → no reload needed. Modern card recipe = borderRadius 12px + boxShadow + border 1px rgb(44,44,48) — verified on Ledger desktop wrapper, Budgets cards, mobile Ledger rows. Two confirmed hardcoded-white surfaces remaining: (a) App.css line 2 `.App{background:#ffffff}` (hidden but real), (b) Reports.jsx <textarea data-testid=note-input> defaults to white. Once main agent fixes those two and (optionally) wraps /upload dropzone in .modern-card, the redesign passes 100%. Backend regression continues to pass via /app/backend/tests/test_smeagy_v7.py (15/15). Use `REACT_APP_BACKEND_URL=$(grep REACT_APP_BACKEND_URL /app/frontend/.env | cut -d= -f2) pytest backend/tests/test_smeagy_v7.py`.",
+  "rca of the issue": "Reports textarea bug RCA: /app/frontend/src/pages/Reports.jsx line 243-250 declares a raw <textarea> with className `w-full text-sm p-2 mt-1 border border-[var(--border)] rounded-none focus:outline-none focus:ring-1 focus:ring-[var(--primary)]` — no background utility. CSS cascade: textarea has UA default bg=white (#ffffff). Body's `color: var(--fg)` (rgb(250,250,250) in dark) inherits down into the textarea → white text on white field. Fix = add `bg-[var(--surface)] text-[var(--fg)]` (or use shadcn Textarea component which is already theme-aware). App.css RCA: leftover from create-react-app template; the new index.css unified theme tokens cover html/body but did not override the older App.css selector. Either delete the file or change to `background: var(--bg);`."
+}

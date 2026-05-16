@@ -73,18 +73,19 @@ export default function Recurring() {
       )}
 
       {loading && (
-        <div className="border border-[var(--border)] p-10 text-center text-[var(--text-secondary)] text-sm">Scanning your transactions…</div>
+        <div className="modern-card p-10 text-center text-[var(--text-secondary)] text-sm">Scanning your transactions…</div>
       )}
 
       {!loading && data?.count === 0 && (
-        <div className="border border-dashed border-[var(--border)] p-10 text-center text-[var(--text-secondary)] text-sm" data-testid="empty-recurring">
+        <div className="modern-card border-dashed p-10 text-center text-[var(--text-secondary)] text-sm" data-testid="empty-recurring">
           <Repeat size={28} weight="duotone" className="mx-auto mb-3 text-[var(--text-secondary)]" />
           No recurring charges detected. Import at least 2 months of data for accurate detection.
         </div>
       )}
 
       {!loading && data?.items?.length > 0 && (
-        <div className="border border-[var(--border)] overflow-x-auto">
+        <div className="modern-card overflow-hidden">
+          <div className="overflow-x-auto">
           <table className="w-full ledger-table">
             <thead>
               <tr>
@@ -141,6 +142,7 @@ export default function Recurring() {
               ))}
             </tbody>
           </table>
+          </div>
         </div>
       )}
     </div>

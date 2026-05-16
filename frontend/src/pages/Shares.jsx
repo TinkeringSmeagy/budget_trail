@@ -102,7 +102,7 @@ export default function Shares() {
       </p>
 
       {!isPro && (
-        <div className="border-l-4 border-[var(--primary)] bg-[#eef2ff] p-4 mb-6 flex items-start gap-3" data-testid="pro-banner">
+        <div className="border-l-4 border-[var(--primary)] bg-[var(--surface-tint)] p-4 mb-6 flex items-start gap-3" data-testid="pro-banner">
           <Crown size={20} weight="duotone" className="text-[var(--primary)] mt-0.5" />
           <div className="flex-1">
             <div className="font-medium text-sm">Shared dashboard is a Pro feature</div>
@@ -115,7 +115,7 @@ export default function Shares() {
       )}
 
       {/* Create form */}
-      <div className="border border-[var(--border)] p-5 mb-8">
+      <div className="modern-card p-5 mb-8">
         <div className="overline mb-3">New share link</div>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
           <div>
@@ -141,9 +141,9 @@ export default function Shares() {
       {/* List */}
       <div className="overline mb-2">Active links · {shares.length}</div>
       <div className="space-y-3">
-        {loading && <div className="border border-[var(--border)] p-6 text-center text-[var(--text-secondary)] text-sm">Loading…</div>}
+        {loading && <div className="modern-card p-6 text-center text-[var(--text-secondary)] text-sm">Loading…</div>}
         {!loading && shares.length === 0 && (
-          <div className="border border-[var(--border)] p-10 text-center text-[var(--text-secondary)] text-sm">
+          <div className="modern-card p-10 text-center text-[var(--text-secondary)] text-sm">
             <ShareNetwork size={20} className="inline-block mr-1 align-text-bottom" /> No links yet.
           </div>
         )}
@@ -151,7 +151,7 @@ export default function Shares() {
           const expired = !s.revoked && new Date(s.expires_at) < new Date();
           const active = !s.revoked && !expired;
           return (
-            <div key={s.id} className="border border-[var(--border)] p-4" data-testid={`share-${s.id}`}>
+            <div key={s.id} className="modern-card p-4" data-testid={`share-${s.id}`}>
               <div className="flex flex-wrap items-center gap-2 mb-2">
                 <div className="font-medium text-sm">{s.name}</div>
                 {active && <span className="chip chip-revenue">Active</span>}
@@ -212,7 +212,7 @@ export default function Shares() {
           ) : (
             <div className="space-y-3 max-h-[60vh] overflow-auto">
               {extDialog?.extensions.map((e) => (
-                <div key={e.id} className="border border-[var(--border)] p-3" data-testid={`ext-${e.id}`}>
+                <div key={e.id} className="modern-card p-3" data-testid={`ext-${e.id}`}>
                   <div className="flex items-center gap-2 mb-1">
                     <span className="text-sm font-medium">+{e.requested_days} days</span>
                     <span className={`chip ${e.status === "pending" ? "chip-uncategorized" : e.status === "approved" ? "chip-revenue" : "chip-discretionary"}`}>

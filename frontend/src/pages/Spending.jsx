@@ -133,11 +133,11 @@ export default function Spending({ tokenMode = null }) {
             ) : merchantView === "bar" ? (
               <ResponsiveContainer width="100%" height={Math.max(260, merchants.length * 26)}>
                 <BarChart data={merchants} layout="vertical" margin={{ top: 4, right: 16, bottom: 4, left: 12 }}>
-                  <CartesianGrid stroke="#e5e7eb" horizontal={false} />
+                  <CartesianGrid stroke="hsl(var(--border))" horizontal={false} />
                   <XAxis type="number" fontSize={11} tickFormatter={(v) => `$${(v/1000).toFixed(0)}k`} />
                   <YAxis dataKey="merchant" type="category" width={180} fontSize={11} />
                   <Tooltip formatter={(v) => fmt(v)} contentStyle={{ borderRadius: 0, fontSize: 12 }} />
-                  <Bar dataKey="total" fill="#002fa7" />
+                  <Bar dataKey="total" fill="hsl(var(--primary))" />
                 </BarChart>
               </ResponsiveContainer>
             ) : (
@@ -168,7 +168,7 @@ export default function Spending({ tokenMode = null }) {
               ) : (
                 <ResponsiveContainer width="100%" height={260}>
                   <BarChart data={catPie}>
-                    <CartesianGrid stroke="#e5e7eb" vertical={false} />
+                    <CartesianGrid stroke="hsl(var(--border))" vertical={false} />
                     <XAxis dataKey="name" fontSize={11} />
                     <YAxis fontSize={11} tickFormatter={(v) => `$${(v/1000).toFixed(0)}k`} />
                     <Tooltip formatter={(v) => fmt(v)} contentStyle={{ borderRadius: 0, fontSize: 12 }} />
@@ -186,26 +186,26 @@ export default function Spending({ tokenMode = null }) {
               trendView === "line" ? (
                 <ResponsiveContainer width="100%" height={260}>
                   <LineChart data={monthly}>
-                    <CartesianGrid stroke="#e5e7eb" vertical={false} />
+                    <CartesianGrid stroke="hsl(var(--border))" vertical={false} />
                     <XAxis dataKey="month" fontSize={11} />
                     <YAxis fontSize={11} tickFormatter={(v) => `$${(v/1000).toFixed(0)}k`} />
                     <Tooltip formatter={(v) => fmt(v)} contentStyle={{ borderRadius: 0, fontSize: 12 }} />
                     <Legend wrapperStyle={{ fontSize: 11 }} />
-                    <Line dataKey="income" stroke="#059669" strokeWidth={2} dot={{ r: 2 }} />
-                    <Line dataKey="spending" stroke="#dc2626" strokeWidth={2} dot={{ r: 2 }} />
-                    <Line dataKey="net" stroke="#002fa7" strokeWidth={2} dot={{ r: 2 }} />
+                    <Line dataKey="income" stroke="hsl(var(--cat-revenue))" strokeWidth={2} dot={{ r: 2 }} />
+                    <Line dataKey="spending" stroke="hsl(var(--danger))" strokeWidth={2} dot={{ r: 2 }} />
+                    <Line dataKey="net" stroke="hsl(var(--primary))" strokeWidth={2} dot={{ r: 2 }} />
                   </LineChart>
                 </ResponsiveContainer>
               ) : (
                 <ResponsiveContainer width="100%" height={260}>
                   <BarChart data={monthly}>
-                    <CartesianGrid stroke="#e5e7eb" vertical={false} />
+                    <CartesianGrid stroke="hsl(var(--border))" vertical={false} />
                     <XAxis dataKey="month" fontSize={11} />
                     <YAxis fontSize={11} tickFormatter={(v) => `$${(v/1000).toFixed(0)}k`} />
                     <Tooltip formatter={(v) => fmt(v)} contentStyle={{ borderRadius: 0, fontSize: 12 }} />
                     <Legend wrapperStyle={{ fontSize: 11 }} />
-                    <Bar dataKey="income" fill="#059669" />
-                    <Bar dataKey="spending" fill="#dc2626" />
+                    <Bar dataKey="income" fill="hsl(var(--cat-revenue))" />
+                    <Bar dataKey="spending" fill="hsl(var(--danger))" />
                   </BarChart>
                 </ResponsiveContainer>
               )}
@@ -251,7 +251,7 @@ function Kpi({ label, value, accent }) {
 
 function Card({ title, view, setView, options, children }) {
   return (
-    <div className="border border-[var(--border)] p-4 mb-6">
+    <div className="modern-card p-4 mb-6">
       <div className="flex items-center justify-between mb-3 gap-2 flex-wrap">
         <div className="overline">{title}</div>
         <div className="flex gap-1" role="tablist">

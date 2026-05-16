@@ -282,13 +282,13 @@ export default function Ledger() {
 
       {/* Bulk action bar */}
       {selectedIds.size > 0 && (
-        <div className="border border-[var(--primary)] bg-[#eef2ff] px-4 py-2 mb-3 flex flex-wrap items-center gap-3" data-testid="bulk-action-bar">
+        <div className="surface-tint px-4 py-2.5 mb-3 flex flex-wrap items-center gap-3" data-testid="bulk-action-bar">
           <span className="text-sm font-medium" data-testid="bulk-count">
             {selectedIds.size} selected
           </span>
           <span className="text-xs text-[var(--text-secondary)]">·</span>
           <Select onValueChange={bulkLabel}>
-            <SelectTrigger className="rounded-none h-8 w-52 bg-white" data-testid="bulk-label">
+            <SelectTrigger className="rounded-none h-8 w-52 bg-[var(--surface)]" data-testid="bulk-label">
               <SelectValue placeholder="Set label…" />
             </SelectTrigger>
             <SelectContent>
@@ -299,7 +299,7 @@ export default function Ledger() {
             </SelectContent>
           </Select>
           <Select onValueChange={bulkCategorize}>
-            <SelectTrigger className="rounded-none h-8 w-48 bg-white" data-testid="bulk-category">
+            <SelectTrigger className="rounded-none h-8 w-48 bg-[var(--surface)]" data-testid="bulk-category">
               <SelectValue placeholder="Set bucket…" />
             </SelectTrigger>
             <SelectContent>
@@ -308,7 +308,7 @@ export default function Ledger() {
           </Select>
           <Button
             variant="outline"
-            className="rounded-none h-8 border-[var(--danger)] text-[var(--danger)] hover:bg-red-50"
+            className="rounded-none h-8 border-[var(--danger)] text-[var(--danger)] hover:bg-[hsl(var(--destructive)/0.1)]"
             onClick={() => setDelBulkOpen(true)}
             data-testid="bulk-delete"
           >
@@ -347,7 +347,8 @@ export default function Ledger() {
       </div>
 
       {/* Table - desktop */}
-      <div className="hidden md:block border border-[var(--border)] overflow-x-auto">
+      <div className="hidden md:block modern-card overflow-hidden">
+        <div className="overflow-x-auto">
         <table className="w-full ledger-table">
           <thead>
             <tr>
@@ -464,22 +465,23 @@ export default function Ledger() {
             ))}
           </tbody>
         </table>
+        </div>
       </div>
 
       {/* Mobile card list */}
-      <div className="md:hidden space-y-2" data-testid="ledger-mobile-list">
+      <div className="md:hidden space-y-2.5" data-testid="ledger-mobile-list">
         {loading && (
-          <div className="border border-[var(--border)] p-6 text-center text-[var(--text-secondary)] text-sm">Loading…</div>
+          <div className="modern-card p-6 text-center text-[var(--text-secondary)] text-sm">Loading…</div>
         )}
         {!loading && rows.length === 0 && (
-          <div className="border border-[var(--border)] p-8 text-center text-[var(--text-secondary)] text-sm">
+          <div className="modern-card p-8 text-center text-[var(--text-secondary)] text-sm">
             No transactions. Import a CSV to get started.
           </div>
         )}
         {rows.map((r) => (
           <div
             key={r.id}
-            className={`border border-[var(--border)] p-3 ${selectedIds.has(r.id) ? "bg-[var(--surface)] border-[var(--primary)]" : "bg-white"}`}
+            className={`modern-card p-3 transition-colors ${selectedIds.has(r.id) ? "border-[hsl(var(--primary))] surface-tint" : ""}`}
             data-testid={`txn-card-${r.id}`}
           >
             <div className="flex items-start gap-3">

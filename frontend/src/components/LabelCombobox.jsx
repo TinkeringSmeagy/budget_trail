@@ -79,7 +79,7 @@ export default function LabelCombobox({ value, bucket, onChange, size = "sm", te
       <PopoverTrigger asChild>
         <button
           type="button"
-          className={`flex items-center gap-1 px-2 ${trigger} border border-[var(--border)] bg-white rounded-none text-xs hover:border-[var(--primary)] transition-colors min-w-[140px] justify-between`}
+          className={`flex items-center gap-1 px-2.5 ${trigger} border border-[hsl(var(--border))] bg-[var(--surface)] rounded-md text-xs hover:border-[hsl(var(--primary))] hover:bg-[hsl(var(--accent))] transition-colors min-w-[140px] justify-between`}
           data-testid={testId}
         >
           <span className="flex items-center gap-1.5 truncate">

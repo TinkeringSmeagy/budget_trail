@@ -51,7 +51,7 @@ export default function Settings() {
       </p>
 
       {/* Profile */}
-      <section className="border border-[var(--border)] p-5 mb-6" aria-labelledby="profile-h">
+      <section className="modern-card p-5 mb-6" aria-labelledby="profile-h">
         <h2 id="profile-h" className="overline mb-3 flex items-center gap-2"><User size={14} /> Profile</h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
@@ -69,7 +69,7 @@ export default function Settings() {
       </section>
 
       {/* Appearance */}
-      <section className="border border-[var(--border)] p-5 mb-6" aria-labelledby="appearance-h">
+      <section className="modern-card p-5 mb-6" aria-labelledby="appearance-h">
         <h2 id="appearance-h" className="overline mb-3">Appearance</h2>
 
         <div className="space-y-4">
@@ -109,7 +109,7 @@ export default function Settings() {
       </section>
 
       {/* Accessibility */}
-      <section className="border border-[var(--border)] p-5 mb-6" aria-labelledby="a11y-h">
+      <section className="modern-card p-5 mb-6" aria-labelledby="a11y-h">
         <h2 id="a11y-h" className="overline mb-3 flex items-center gap-2"><Eye size={14} /> Accessibility</h2>
         <p className="text-xs text-[var(--text-secondary)] mb-4">
           Designed to align with WCAG 2.1 AA. We honor your OS&apos;s reduced-motion preference automatically.

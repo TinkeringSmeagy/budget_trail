@@ -47,7 +47,7 @@ export default function Contacts() {
         Saved recipients for quick CC selection when emailing P&amp;L reports — e.g. your accountant or spouse.
       </p>
 
-      <form onSubmit={add} className="border border-[var(--border)] p-5 mb-6">
+      <form onSubmit={add} className="modern-card p-5 mb-6">
         <div className="overline mb-3">New contact</div>
         <div className="grid grid-cols-1 md:grid-cols-[2fr,2fr,auto] gap-3 items-end">
           <div>

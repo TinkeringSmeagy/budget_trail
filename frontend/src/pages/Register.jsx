@@ -30,7 +30,7 @@ export default function Register() {
 
   return (
     <div className="min-h-screen flex items-center justify-center p-8 bg-[var(--surface)]">
-      <div className="w-full max-w-sm bg-white border border-[var(--border)] p-8">
+      <div className="w-full max-w-sm modern-card p-8">
         <div className="flex items-center gap-2 mb-6">
           <Vault size={22} weight="duotone" className="text-[var(--primary)]" />
           <span className="font-display font-bold text-lg">Smeagy Ledger</span>

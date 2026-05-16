@@ -37,7 +37,7 @@ export default function Login() {
   return (
     <div className="min-h-screen grid lg:grid-cols-2">
       {/* Left brand panel */}
-      <div className="hidden lg:flex flex-col justify-between p-12 bg-[#002fa7] text-white relative overflow-hidden">
+      <div className="hidden lg:flex flex-col justify-between p-12 bg-[hsl(var(--primary))] text-white relative overflow-hidden">
         <div className="flex items-center gap-2 z-10">
           <Vault size={28} weight="duotone" />
           <span className="font-display font-bold text-2xl">Smeagy Ledger</span>

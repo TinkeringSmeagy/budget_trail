@@ -84,7 +84,7 @@ export default function Rules() {
       </p>
 
       {/* Add form */}
-      <form onSubmit={add} className="border border-[var(--border)] p-5 mb-6">
+      <form onSubmit={add} className="modern-card p-5 mb-6">
         <div className="overline mb-3">New rule</div>
         <div className="grid grid-cols-1 md:grid-cols-[2fr,1.5fr,auto] gap-3 items-end">
           <div>
@@ -143,7 +143,8 @@ export default function Rules() {
         </Button>
       </div>
 
-      <div className="border border-[var(--border)]">
+      <div className="modern-card overflow-hidden">
+        <div className="overflow-x-auto">
         <table className="w-full ledger-table">
           <thead>
             <tr>
@@ -182,6 +183,7 @@ export default function Rules() {
             ))}
           </tbody>
         </table>
+        </div>
       </div>
     </div>
   );

@@ -118,11 +118,11 @@ export default function Budgets() {
       )}
 
       {loading && (
-        <div className="border border-[var(--border)] p-10 text-center text-[var(--text-secondary)] text-sm">Loading…</div>
+        <div className="modern-card p-10 text-center text-[var(--text-secondary)] text-sm">Loading…</div>
       )}
 
       {!loading && budgets.length === 0 && (
-        <div className="border border-dashed border-[var(--border)] p-10 text-center text-[var(--text-secondary)] text-sm" data-testid="empty-budgets">
+        <div className="modern-card border-dashed p-10 text-center text-[var(--text-secondary)] text-sm" data-testid="empty-budgets">
           <Target size={28} weight="duotone" className="mx-auto mb-3 text-[var(--text-secondary)]" />
           No budgets yet. Create one to start tracking spend against a cap.
         </div>
@@ -138,7 +138,7 @@ export default function Budgets() {
             ? "#f59e0b"
             : "var(--success)";
           return (
-            <div key={b.id} className="border border-[var(--border)] p-4 bg-white" data-testid={`budget-${b.scope_value}`}>
+            <div key={b.id} className="modern-card modern-card-hover p-4" data-testid={`budget-${b.scope_value}`}>
               <div className="flex flex-wrap items-baseline gap-2 mb-2">
                 <span className="font-medium text-sm">{b.scope_value}</span>
                 <span className="overline text-[10px] text-[var(--text-secondary)]">
@@ -180,9 +180,9 @@ export default function Budgets() {
                   <Trash size={14} />
                 </button>
               </div>
-              <div className="h-2 bg-[var(--surface)] border border-[var(--border)] relative overflow-hidden">
+              <div className="progress-track">
                 <div
-                  className="h-full transition-all"
+                  className="progress-fill"
                   style={{ width: `${pct}%`, background: stateColor }}
                 />
                 {overflow > 0 && (

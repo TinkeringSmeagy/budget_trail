@@ -6,89 +6,154 @@
 @import url("https://api.fontshare.com/v2/css?f[]=cabinet-grotesk@500,700,800,900&display=swap");
 @import url("https://fonts.cdnfonts.com/css/opendyslexic");
 
-:root {
-  --bg: #ffffff;
-  --surface: #f9fafb;
-  --surface-hover: #f3f4f6;
-  --border: #e5e7eb;
-  --text-primary: #111827;
-  --text-secondary: #4b5563;
-  --text-muted: #9ca3af;
-  --primary: #002fa7;
-  --primary-hover: #002075;
-  --success: #059669;
-  --warning: #d97706;
-  --danger: #dc2626;
-  --cat-revenue: #059669;
-  --cat-fixed: #1e40af;
-  --cat-discretionary: #d97706;
-  --cat-asset: #6b21a8;
+/* ============================================================
+   Smeagy Ledger - Unified theme tokens (light + dark)
+   Adapted from "Swiss & High-Contrast" archetype for fintech.
+   All values are HSL so shadcn variables and custom vars share one source.
+   ============================================================ */
+@layer base {
+  :root {
+    /* shadcn tokens (HSL components) */
+    --background: 0 0% 98%;
+    --foreground: 240 10% 4%;
+    --card: 0 0% 100%;
+    --card-foreground: 240 10% 4%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 240 10% 4%;
+    --primary: 222 60% 28%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 240 5% 96%;
+    --secondary-foreground: 240 6% 10%;
+    --muted: 240 5% 96%;
+    --muted-foreground: 240 4% 42%;
+    --accent: 240 5% 94%;
+    --accent-foreground: 240 6% 10%;
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 240 6% 90%;
+    --input: 240 6% 90%;
+    --ring: 222 60% 28%;
+    --radius: 0.5rem;
+
+    /* category accents */
+    --cat-revenue:        142 71% 32%;
+    --cat-fixed:          221 39% 46%;
+    --cat-discretionary:   24 95% 44%;
+    --cat-asset:          200 98% 39%;
+    --cat-uncategorized:  240 4% 60%;
+
+    /* Aliases for legacy components (no rewrite needed) */
+    --bg: hsl(var(--background));
+    --surface: hsl(var(--card));
+    --surface-hover: hsl(var(--accent));
+    --surface-tint: hsl(222 60% 96%);          /* soft primary fill for banners */
+    --border-color: hsl(var(--border));
+    --text-primary: hsl(var(--foreground));
+    --text-secondary: hsl(var(--muted-foreground));
+    --text-muted: hsl(240 4% 58%);
+    --primary-hover: hsl(222 60% 22%);
+    --success: hsl(142 71% 32%);
+    --warning: hsl(32 95% 44%);
+    --danger:  hsl(0 72% 51%);
+    --shadow-sm: 0 1px 2px 0 rgb(15 15 18 / 0.05);
+    --shadow-md: 0 4px 8px -2px rgb(15 15 18 / 0.06), 0 2px 4px -2px rgb(15 15 18 / 0.04);
+    --shadow-lg: 0 12px 24px -6px rgb(15 15 18 / 0.10), 0 4px 8px -4px rgb(15 15 18 / 0.06);
+    --inner-highlight: none;
+  }
+
+  html[data-theme="dark"] {
+    --background: 240 10% 4%;
+    --foreground: 0 0% 98%;
+    --card: 240 8% 8%;
+    --card-foreground: 0 0% 98%;
+    --popover: 240 8% 8%;
+    --popover-foreground: 0 0% 98%;
+    --primary: 232 91% 70%;
+    --primary-foreground: 240 10% 6%;
+    --secondary: 240 4% 14%;
+    --secondary-foreground: 0 0% 98%;
+    --muted: 240 4% 14%;
+    --muted-foreground: 240 5% 66%;
+    --accent: 240 4% 16%;
+    --accent-foreground: 0 0% 98%;
+    --destructive: 0 70% 56%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 240 4% 18%;
+    --input: 240 4% 18%;
+    --ring: 232 91% 70%;
+
+    --cat-revenue:        142 71% 50%;
+    --cat-fixed:          215 30% 70%;
+    --cat-discretionary:   24 95% 60%;
+    --cat-asset:          200 98% 56%;
+    --cat-uncategorized:  240 5% 56%;
+
+    --surface-tint: hsl(232 60% 12%);
+    --text-muted: hsl(240 5% 50%);
+    --primary-hover: hsl(232 91% 78%);
+    --success: hsl(142 71% 50%);
+    --warning: hsl(32 95% 60%);
+    --danger:  hsl(0 70% 60%);
+    --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.4);
+    --shadow-md: 0 4px 8px -2px rgb(0 0 0 / 0.5), 0 2px 4px -2px rgb(0 0 0 / 0.4);
+    --shadow-lg: 0 12px 24px -6px rgb(0 0 0 / 0.6), 0 4px 8px -4px rgb(0 0 0 / 0.4);
+    --inner-highlight: inset 0 1px 0 0 rgba(255, 255, 255, 0.04);
+  }
+
+  /* High-contrast overrides (preserved from previous build) */
+  html[data-high-contrast] {
+    --border: 240 10% 20%;
+    --muted-foreground: 240 10% 18%;
+  }
+  html[data-theme="dark"][data-high-contrast] {
+    --border: 0 0% 90%;
+    --muted-foreground: 0 0% 92%;
+  }
+  html[data-high-contrast] .chip { border-width: 2px; }
+
+  html[data-palette="colorblind"] {
+    --cat-revenue:        202 100% 35%;
+    --cat-fixed:          200 70% 62%;
+    --cat-discretionary:    37 100% 45%;
+    --cat-asset:          323 35% 56%;
+    --success: hsl(202 100% 35%);
+    --danger:  hsl(20 100% 42%);
+    --warning: hsl(37 100% 45%);
+  }
+
+  html[data-font="dyslexic"] body {
+    font-family: "OpenDyslexic", "Comic Sans MS", system-ui, sans-serif;
+  }
+  html[data-font="dyslexic"] .font-display,
+  html[data-font="dyslexic"] .font-mono-num {
+    font-family: "OpenDyslexic", "Comic Sans MS", system-ui, sans-serif !important;
+  }
+
+  html[data-text-size="small"]  body { font-size: 13px; }
+  html[data-text-size="normal"] body { font-size: 14px; }
+  html[data-text-size="large"]  body { font-size: 16px; }
+  html[data-text-size="xlarge"] body { font-size: 18px; }
+
+  html[data-reduced-motion] *,
+  html[data-reduced-motion] *::before,
+  html[data-reduced-motion] *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+
+  html[data-underline-links] a { text-decoration: underline; }
+
+  * { @apply border-border; }
+  body { @apply bg-background text-foreground; }
+
+  :focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 2px;
+  }
 }
 
-html[data-theme="dark"] {
-  --bg: #0f172a;
-  --surface: #1e293b;
-  --surface-hover: #334155;
-  --border: #334155;
-  --text-primary: #f1f5f9;
-  --text-secondary: #cbd5e1;
-  --text-muted: #64748b;
-  --primary: #818cf8;
-  --primary-hover: #a5b4fc;
-  --success: #34d399;
-  --warning: #fbbf24;
-  --danger: #f87171;
-}
-
-html[data-high-contrast] {
-  --border: #111827;
-  --text-secondary: #111827;
-  --text-muted: #374151;
-}
-html[data-theme="dark"][data-high-contrast] {
-  --border: #f1f5f9;
-  --text-secondary: #f1f5f9;
-}
-html[data-high-contrast] .chip { border-width: 2px; }
-
-html[data-palette="colorblind"] {
-  --cat-revenue: #0072B2;
-  --cat-fixed: #56B4E9;
-  --cat-discretionary: #E69F00;
-  --cat-asset: #CC79A7;
-  --success: #0072B2;
-  --danger: #D55E00;
-  --warning: #E69F00;
-}
-
-html[data-font="dyslexic"] body {
-  font-family: "OpenDyslexic", "Comic Sans MS", system-ui, sans-serif;
-}
-html[data-font="dyslexic"] .font-display,
-html[data-font="dyslexic"] .font-mono-num {
-  font-family: "OpenDyslexic", "Comic Sans MS", system-ui, sans-serif !important;
-}
-
-html[data-text-size="small"] body { font-size: 13px; }
-html[data-text-size="normal"] body { font-size: 14px; }
-html[data-text-size="large"] body { font-size: 16px; }
-html[data-text-size="xlarge"] body { font-size: 18px; }
-
-html[data-reduced-motion] *,
-html[data-reduced-motion] *::before,
-html[data-reduced-motion] *::after {
-  animation-duration: 0.001ms !important;
-  animation-iteration-count: 1 !important;
-  transition-duration: 0.001ms !important;
-}
-
-html[data-underline-links] a { text-decoration: underline; }
-
-:focus-visible {
-  outline: 2px solid var(--primary);
-  outline-offset: 2px;
-}
-
+/* ---------- Base ---------- */
 html, body, #root {
   height: 100%;
   background: var(--bg);
@@ -98,16 +163,15 @@ html, body, #root {
 body {
   margin: 0;
   font-family: "IBM Plex Sans", system-ui, sans-serif;
-  font-feature-settings: "ss01", "cv11";
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  background: var(--bg);
-  color: var(--text-primary);
+  text-rendering: optimizeLegibility;
 }
 
 .font-display {
-  font-family: "Cabinet Grotesk", "IBM Plex Sans", sans-serif;
-  letter-spacing: -0.02em;
+  font-family: "IBM Plex Sans", system-ui, sans-serif;
+  letter-spacing: -0.025em;
+  color: var(--text-primary);
 }
 .font-mono-num {
   font-family: "IBM Plex Mono", monospace;
@@ -115,118 +179,170 @@ body {
 }
 .overline {
   text-transform: uppercase;
-  letter-spacing: 0.2em;
+  letter-spacing: 0.18em;
   font-size: 11px;
-  font-weight: 500;
+  font-weight: 600;
   color: var(--text-secondary);
 }
 
-@layer base {
-  :root {
-    --background: 0 0% 100%;
-    --foreground: 222 47% 11%;
-    --card: 0 0% 100%;
-    --card-foreground: 222 47% 11%;
-    --popover: 0 0% 100%;
-    --popover-foreground: 222 47% 11%;
-    --primary: 222 100% 33%;
-    --primary-foreground: 0 0% 100%;
-    --secondary: 220 14% 96%;
-    --secondary-foreground: 222 47% 11%;
-    --muted: 220 14% 96%;
-    --muted-foreground: 220 9% 46%;
-    --accent: 220 14% 96%;
-    --accent-foreground: 222 47% 11%;
-    --destructive: 0 73% 51%;
-    --destructive-foreground: 0 0% 100%;
-    --border: 220 13% 91%;
-    --input: 220 13% 91%;
-    --ring: 222 100% 33%;
-    --radius: 0.25rem;
-  }
-  html[data-theme="dark"] {
-    --background: 222 47% 11%;
-    --foreground: 210 40% 96%;
-    --card: 215 33% 17%;
-    --card-foreground: 210 40% 96%;
-    --popover: 215 33% 17%;
-    --popover-foreground: 210 40% 96%;
-    --primary: 232 92% 65%;
-    --primary-foreground: 222 47% 11%;
-    --secondary: 217 19% 27%;
-    --secondary-foreground: 210 40% 96%;
-    --muted: 217 19% 27%;
-    --muted-foreground: 215 20% 65%;
-    --accent: 217 19% 27%;
-    --accent-foreground: 210 40% 96%;
-    --destructive: 0 73% 60%;
-    --destructive-foreground: 222 47% 11%;
-    --border: 217 19% 27%;
-    --input: 217 19% 27%;
-    --ring: 232 92% 65%;
-  }
+/* ============================================================
+   Modern card recipe — replaces flat list rows everywhere
+   ============================================================ */
+.modern-card {
+  background-color: var(--surface);
+  border: 1px solid hsl(var(--border));
+  border-radius: 12px;
+  box-shadow: var(--shadow-sm), var(--inner-highlight);
+  transition: box-shadow 200ms ease, transform 200ms ease, border-color 200ms ease;
+}
+.modern-card-hover:hover,
+.modern-card.interactive:hover {
+  box-shadow: var(--shadow-md), var(--inner-highlight);
+  border-color: hsl(var(--primary) / 0.4);
+  transform: translateY(-1px);
 }
 
-@layer base {
-  * { @apply border-border; }
-  body { @apply bg-background text-foreground; }
+/* Soft tinted "banner" surface — for Pro upsell, alerts, hero strips */
+.surface-tint {
+  background-color: var(--surface-tint);
+  border: 1px solid hsl(var(--primary) / 0.25);
+  border-radius: 12px;
 }
 
+/* Compact stat / KPI card */
+.kpi-card {
+  background: var(--surface);
+  border: 1px solid hsl(var(--border));
+  border-radius: 12px;
+  padding: 20px 22px;
+  box-shadow: var(--shadow-sm), var(--inner-highlight);
+  transition: box-shadow 200ms ease, transform 200ms ease;
+}
+.kpi-card:hover {
+  box-shadow: var(--shadow-md), var(--inner-highlight);
+  transform: translateY(-1px);
+}
+
+/* ============================================================
+   Ledger table (desktop)
+   ============================================================ */
 .ledger-table {
   border-collapse: separate;
   border-spacing: 0;
+  width: 100%;
 }
 .ledger-table th {
-  background: var(--surface);
-  border-bottom: 1px solid var(--border);
-  font-weight: 500;
+  background: hsl(var(--secondary));
+  border-bottom: 1px solid hsl(var(--border));
+  font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.1em;
-  font-size: 11px;
+  font-size: 10.5px;
   color: var(--text-secondary);
-}
-.ledger-table td, .ledger-table th {
   padding: 10px 12px;
-  border-bottom: 1px solid var(--border);
-  font-size: 13px;
+  text-align: left;
 }
-.ledger-table tr:hover td { background: var(--surface-hover); }
+.ledger-table td {
+  padding: 12px 12px;
+  border-bottom: 1px solid hsl(var(--border));
+  font-size: 13px;
+  color: var(--text-primary);
+}
+.ledger-table tbody tr {
+  transition: background 120ms ease;
+}
+.ledger-table tbody tr:hover td { background: hsl(var(--accent) / 0.4); }
+.ledger-table tbody tr:last-child td { border-bottom: 0; }
 
-.num-positive { color: var(--success); }
-.num-negative { color: var(--danger); }
+.num-positive { color: var(--success); font-weight: 500; }
+.num-negative { color: var(--text-primary); }
 
+/* ============================================================
+   Chips — bucket tags
+   ============================================================ */
 .chip {
   display: inline-flex; align-items: center; gap: 4px;
-  padding: 2px 8px; border-radius: 3px; font-size: 11px;
-  font-weight: 500; text-transform: uppercase; letter-spacing: 0.06em;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
   border: 1px solid transparent;
+  line-height: 1;
 }
-.chip-revenue { background: color-mix(in oklab, var(--cat-revenue) 14%, var(--bg)); color: var(--cat-revenue); border-color: var(--cat-revenue); }
-.chip-fixed_cost { background: color-mix(in oklab, var(--cat-fixed) 14%, var(--bg)); color: var(--cat-fixed); border-color: var(--cat-fixed); }
-.chip-discretionary { background: color-mix(in oklab, var(--cat-discretionary) 14%, var(--bg)); color: var(--cat-discretionary); border-color: var(--cat-discretionary); }
-.chip-asset { background: color-mix(in oklab, var(--cat-asset) 14%, var(--bg)); color: var(--cat-asset); border-color: var(--cat-asset); }
-.chip-uncategorized { background: var(--surface); color: var(--text-secondary); border-color: var(--border); }
+.chip-revenue       { background: hsl(var(--cat-revenue) / 0.12);       color: hsl(var(--cat-revenue));       border-color: hsl(var(--cat-revenue) / 0.30); }
+.chip-fixed_cost    { background: hsl(var(--cat-fixed) / 0.14);         color: hsl(var(--cat-fixed));         border-color: hsl(var(--cat-fixed) / 0.32); }
+.chip-discretionary { background: hsl(var(--cat-discretionary) / 0.13); color: hsl(var(--cat-discretionary)); border-color: hsl(var(--cat-discretionary) / 0.30); }
+.chip-asset         { background: hsl(var(--cat-asset) / 0.13);         color: hsl(var(--cat-asset));         border-color: hsl(var(--cat-asset) / 0.30); }
+.chip-uncategorized { background: hsl(var(--muted)); color: var(--text-secondary); border-color: hsl(var(--border)); }
 
+/* ============================================================
+   Sidebar nav
+   ============================================================ */
 .nav-item {
   display: flex; align-items: center; gap: 10px;
-  padding: 10px 14px; color: var(--text-secondary);
-  border-left: 2px solid transparent; font-weight: 500;
-  font-size: 13px; cursor: pointer; transition: background-color 150ms;
+  padding: 9px 14px;
+  color: var(--text-secondary);
+  border-left: 2px solid transparent;
+  font-weight: 500;
+  font-size: 13px;
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease;
 }
-.nav-item:hover { background: var(--surface-hover); color: var(--text-primary); }
+.nav-item:hover { background: hsl(var(--accent)); color: var(--text-primary); }
 .nav-item.active {
-  background: var(--surface);
-  border-left-color: var(--primary);
+  background: hsl(var(--accent));
+  border-left-color: hsl(var(--primary));
   color: var(--text-primary);
 }
 
-.kpi-card {
-  background: var(--bg);
-  border: 1px solid var(--border);
-  padding: 24px;
-  transition: transform 150ms, box-shadow 150ms;
+/* ============================================================
+   Buttons — refined via shadow + radius
+   ============================================================ */
+.btn-primary {
+  background: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
+  border-radius: var(--radius);
+  font-weight: 500;
+  box-shadow: var(--shadow-sm);
+  transition: background 150ms ease, transform 150ms ease, box-shadow 150ms ease;
 }
-.kpi-card:hover {
-  box-shadow: 0 1px 0 0 var(--border), 4px 4px 0 0 var(--text-primary);
-  transform: translate(-2px, -2px);
+.btn-primary:hover { background: var(--primary-hover); }
+
+/* ============================================================
+   Recharts theme bridge
+   ============================================================ */
+.recharts-cartesian-grid line { stroke: hsl(var(--border)); }
+.recharts-text { fill: var(--text-secondary); }
+.recharts-tooltip-wrapper { outline: none; }
+.recharts-default-tooltip {
+  background: var(--surface) !important;
+  border: 1px solid hsl(var(--border)) !important;
+  border-radius: 8px !important;
+  box-shadow: var(--shadow-md);
+  color: var(--text-primary) !important;
+}
+
+/* ============================================================
+   Utility: progress bar track shared by Budgets etc.
+   ============================================================ */
+.progress-track {
+  position: relative;
+  height: 8px;
+  background: hsl(var(--secondary));
+  border-radius: 999px;
+  overflow: hidden;
+}
+.progress-fill {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  transition: width 280ms ease, background 280ms ease;
+}
+
+/* ============================================================
+   Mobile-first overrides — touch-friendly hit areas
+   ============================================================ */
+@media (max-width: 768px) {
+  .ledger-table th, .ledger-table td { padding: 8px 8px; font-size: 12.5px; }
 }

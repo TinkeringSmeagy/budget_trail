@@ -78,10 +78,10 @@ export default function Dashboard() {
   const t = pl?.totals || {};
   const monthly = pl?.monthly || [];
   const pieData = [
-    { name: "Fixed", value: t.fixed_cost || 0, color: "#1e40af" },
-    { name: "Discretionary", value: t.discretionary || 0, color: "#d97706" },
-    { name: "Assets", value: t.asset || 0, color: "#6b21a8" },
-    { name: "Uncategorized", value: t.uncategorized || 0, color: "#9ca3af" },
+    { name: "Fixed", value: t.fixed_cost || 0, color: "hsl(var(--cat-fixed))" },
+    { name: "Discretionary", value: t.discretionary || 0, color: "hsl(var(--cat-discretionary))" },
+    { name: "Assets", value: t.asset || 0, color: "hsl(var(--cat-asset))" },
+    { name: "Uncategorized", value: t.uncategorized || 0, color: "hsl(var(--cat-uncategorized))" },
   ].filter((d) => d.value > 0);
 
   return (
@@ -137,15 +137,15 @@ export default function Dashboard() {
       </div>
 
       {/* KPIs */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-0 border-l border-t border-[var(--border)]" style={{borderRight:"1px solid var(--border)", borderBottom:"1px solid var(--border)"}}>
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <Kpi label="Revenue" value={fmt(t.revenue)} sub="Inflows" icon={ArrowUp} accent="text-[var(--success)]" />
-        <Kpi label="Fixed Costs" value={fmt(t.fixed_cost)} sub="Rent · utilities · subscriptions" icon={Bank} accent="text-[#1e40af]" />
+        <Kpi label="Fixed Costs" value={fmt(t.fixed_cost)} sub="Rent · utilities · subscriptions" icon={Bank} accent="text-[hsl(var(--cat-fixed))]" />
         <Kpi label="Discretionary" value={fmt(t.discretionary)} sub="Lifestyle · variable" icon={ShoppingBag} accent="text-[var(--warning)]" />
-        <Kpi label="Assets" value={fmt(t.asset)} sub="Invested or stored" icon={Buildings} accent="text-[#6b21a8]" />
+        <Kpi label="Assets" value={fmt(t.asset)} sub="Invested or stored" icon={Buildings} accent="text-[hsl(var(--cat-asset))]" />
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mt-6">
-        <div className="lg:col-span-2 border border-[var(--border)] p-6">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6 mt-4 sm:mt-6">
+        <div className="lg:col-span-2 modern-card p-6">
           <div className="flex items-end justify-between mb-4">
             <div>
               <div className="overline">Net income</div>
@@ -164,14 +164,14 @@ export default function Dashboard() {
           {monthly.length > 0 ? (
             <ResponsiveContainer width="100%" height={260}>
               <BarChart data={monthly} margin={{ top: 10, right: 10, left: -10, bottom: 0 }}>
-                <CartesianGrid stroke="#e5e7eb" vertical={false} />
-                <XAxis dataKey="month" stroke="#6b7280" fontSize={11} />
-                <YAxis stroke="#6b7280" fontSize={11} tickFormatter={(v) => `$${(v/1000).toFixed(0)}k`} />
+                <CartesianGrid stroke="hsl(var(--border))" vertical={false} />
+                <XAxis dataKey="month" stroke="hsl(var(--muted-foreground))" fontSize={11} />
+                <YAxis stroke="hsl(var(--muted-foreground))" fontSize={11} tickFormatter={(v) => `$${(v/1000).toFixed(0)}k`} />
                 <Tooltip formatter={(v) => fmt(v)} contentStyle={{ borderRadius: 0, fontSize: 12 }} />
                 <Legend wrapperStyle={{ fontSize: 11 }} />
-                <Bar dataKey="revenue" name="Revenue" fill="#059669" />
-                <Bar dataKey="fixed_cost" name="Fixed" fill="#1e40af" />
-                <Bar dataKey="discretionary" name="Discretionary" fill="#d97706" />
+                <Bar dataKey="revenue" name="Revenue" fill="hsl(var(--cat-revenue))" />
+                <Bar dataKey="fixed_cost" name="Fixed" fill="hsl(var(--cat-fixed))" />
+                <Bar dataKey="discretionary" name="Discretionary" fill="hsl(var(--cat-discretionary))" />
               </BarChart>
             </ResponsiveContainer>
           ) : (
@@ -181,7 +181,7 @@ export default function Dashboard() {
           )}
         </div>
 
-        <div className="border border-[var(--border)] p-6">
+        <div className="modern-card p-6">
           <div className="overline mb-3">Expense composition</div>
           {pieData.length > 0 ? (
             <ResponsiveContainer width="100%" height={220}>
@@ -210,8 +210,8 @@ export default function Dashboard() {
       </div>
 
       {/* P&L Statement table */}
-      <div className="mt-6 border border-[var(--border)]">
-        <div className="p-4 border-b border-[var(--border)] flex items-center justify-between">
+      <div className="mt-6 modern-card overflow-hidden">
+        <div className="p-4 border-b border-[hsl(var(--border))] flex items-center justify-between">
           <div className="overline">Statement view</div>
         </div>
         <table className="w-full ledger-table">

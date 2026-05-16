@@ -142,7 +142,7 @@ export default function EmailReportDialog({ open, onOpenChange, userEmail }) {
               <select
                 value={preset}
                 onChange={(e) => applyPreset(e.target.value)}
-                className="border border-[var(--border)] text-xs px-2 h-9 rounded-none bg-white"
+                className="border border-[var(--border)] text-xs px-2 h-9 rounded-none bg-[var(--surface)]"
                 data-testid="email-preset"
               >
                 <option value="last_month">Last month</option>
@@ -192,7 +192,7 @@ export default function EmailReportDialog({ open, onOpenChange, userEmail }) {
               <select
                 value={draftContext}
                 onChange={(e) => setDraftContext(e.target.value)}
-                className="border border-[var(--border)] text-xs px-2 h-9 rounded-none bg-white"
+                className="border border-[var(--border)] text-xs px-2 h-9 rounded-none bg-[var(--surface)]"
                 data-testid="recipient-context"
               >
                 <option value="to">To</option>

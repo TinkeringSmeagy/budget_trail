@@ -131,7 +131,7 @@ export default function Reports() {
       </p>
 
       {!isPro && (
-        <div className="border-l-4 border-[var(--primary)] bg-[#eef2ff] p-4 mb-6 flex items-start gap-3" data-testid="pro-banner">
+        <div className="border-l-4 border-[var(--primary)] bg-[var(--surface-tint)] p-4 mb-6 flex items-start gap-3" data-testid="pro-banner">
           <Crown size={20} weight="duotone" className="text-[var(--primary)] mt-0.5" />
           <div className="flex-1">
             <div className="font-medium text-sm">Scheduled reports is a Pro feature</div>
@@ -146,7 +146,7 @@ export default function Reports() {
       )}
 
       {/* New schedule form */}
-      <div className="border border-[var(--border)] p-6 mb-8">
+      <div className="modern-card p-6 mb-8">
         <div className="overline mb-4">New schedule</div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-4">
@@ -264,7 +264,7 @@ export default function Reports() {
 
       {/* List */}
       <div className="overline mb-2">Active schedules · {schedules.length}</div>
-      <div className="border border-[var(--border)]">
+      <div className="modern-card overflow-hidden">
         {loading && <div className="p-8 text-center text-[var(--text-secondary)] text-sm">Loading…</div>}
         {!loading && schedules.length === 0 && (
           <div className="p-10 text-center text-[var(--text-secondary)] text-sm">
@@ -293,7 +293,7 @@ export default function Reports() {
               <Button variant="outline" className="rounded-none h-8" onClick={() => runNow(s.id)} data-testid={`run-${s.id}`}>
                 <PaperPlaneTilt size={12} className="mr-1" /> Send now
               </Button>
-              <Button variant="outline" className="rounded-none h-8 border-[var(--danger)] text-[var(--danger)] hover:bg-red-50" onClick={() => remove(s.id)} data-testid={`delete-${s.id}`}>
+              <Button variant="outline" className="rounded-none h-8 border-[var(--danger)] text-[var(--danger)] hover:bg-[hsl(var(--destructive)/0.1)]" onClick={() => remove(s.id)} data-testid={`delete-${s.id}`}>
                 <Trash size={12} />
               </Button>
             </div>

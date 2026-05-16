@@ -127,7 +127,7 @@ export default function Upload() {
 
       {step === 2 && preview && (
         <div className="space-y-6">
-          <div className="border border-[var(--border)] p-4">
+          <div className="modern-card p-4">
             <div className="flex items-center gap-2">
               <FileCsv size={20} weight="duotone" className="text-[var(--primary)]" />
               <div className="font-medium">{preview.filename}</div>
@@ -224,7 +224,7 @@ export default function Upload() {
       )}
 
       {step === 3 && (
-        <div className="border border-[var(--border)] p-10 text-center" data-testid="import-success">
+        <div className="modern-card p-10 text-center" data-testid="import-success">
           <CheckCircle size={48} weight="duotone" className="mx-auto text-[var(--success)]" />
           <h3 className="font-display font-bold text-2xl mt-4">Import complete</h3>
           <p className="text-sm text-[var(--text-secondary)] mt-2">

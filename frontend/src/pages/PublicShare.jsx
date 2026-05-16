@@ -47,7 +47,7 @@ export default function PublicShare() {
 
   return (
     <div className="min-h-screen bg-[var(--bg)]">
-      <header className="border-b border-[var(--border)] px-4 sm:px-6 py-4 bg-white">
+      <header className="border-b border-[var(--border)] px-4 sm:px-6 py-4 bg-[var(--surface)]">
         <div className="flex items-center gap-3 max-w-[1400px] mx-auto flex-wrap">
           <Vault size={22} weight="duotone" className="text-[var(--primary)]" />
           <div>
@@ -64,7 +64,7 @@ export default function PublicShare() {
       </header>
 
       {/* Tabs */}
-      <div className="border-b border-[var(--border)] px-4 sm:px-6 bg-white">
+      <div className="border-b border-[var(--border)] px-4 sm:px-6 bg-[var(--surface)]">
         <div className="max-w-[1400px] mx-auto flex gap-1 overflow-x-auto" role="tablist">
           {[
             { id: "pl", label: "P&L", icon: ChartLineUp },
@@ -132,7 +132,7 @@ function SharedPL({ token }) {
         <Kpi label="Assets" value={fmt(t.asset)} />
       </div>
 
-      <div className="border border-[var(--border)] p-6 mb-6">
+      <div className="modern-card p-6 mb-6">
         <div className="overline">Net income</div>
         <div className={`font-display font-bold text-4xl font-mono-num tracking-tight mt-1 ${pl.net_income >= 0 ? "num-positive" : "num-negative"}`}>
           {fmt(pl.net_income)}
@@ -143,14 +143,14 @@ function SharedPL({ token }) {
         {pl.monthly.length > 0 && (
           <ResponsiveContainer width="100%" height={240} className="mt-4">
             <BarChart data={pl.monthly}>
-              <CartesianGrid stroke="#e5e7eb" vertical={false} />
+              <CartesianGrid stroke="hsl(var(--border))" vertical={false} />
               <XAxis dataKey="month" fontSize={11} />
               <YAxis fontSize={11} tickFormatter={(v) => `$${(v/1000).toFixed(0)}k`} />
               <Tooltip formatter={(v) => fmt(v)} contentStyle={{ borderRadius: 0, fontSize: 12 }} />
               <Legend wrapperStyle={{ fontSize: 11 }} />
-              <Bar dataKey="revenue" name="Revenue" fill="#059669" />
-              <Bar dataKey="fixed_cost" name="Fixed" fill="#1e40af" />
-              <Bar dataKey="discretionary" name="Discretionary" fill="#d97706" />
+              <Bar dataKey="revenue" name="Revenue" fill="hsl(var(--cat-revenue))" />
+              <Bar dataKey="fixed_cost" name="Fixed" fill="hsl(var(--cat-fixed))" />
+              <Bar dataKey="discretionary" name="Discretionary" fill="hsl(var(--cat-discretionary))" />
             </BarChart>
           </ResponsiveContainer>
         )}
@@ -213,7 +213,7 @@ function ExpiredView({ token, info, onRequestExt }) {
   useEffect(() => { setOpen(true); }, []);
   return (
     <div className="min-h-screen flex items-center justify-center p-4">
-      <div className="border border-[var(--border)] p-8 max-w-md w-full">
+      <div className="modern-card p-8 max-w-md w-full">
         <Lock size={28} weight="duotone" className="text-[var(--text-secondary)] mb-3" />
         <div className="overline">Access ended</div>
         <h1 className="font-display font-bold text-2xl tracking-tight mt-1 mb-3">

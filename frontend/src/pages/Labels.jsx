@@ -130,7 +130,7 @@ export default function Labels() {
       </p>
 
       {loading && (
-        <div className="border border-[var(--border)] p-10 text-center text-[var(--text-secondary)] text-sm">
+        <div className="modern-card p-10 text-center text-[var(--text-secondary)] text-sm">
           Loading…
         </div>
       )}
@@ -145,7 +145,7 @@ export default function Labels() {
             {g.items.map((l) => (
               <div
                 key={l.id}
-                className="border border-[var(--border)] p-3 bg-white hover:border-[var(--primary)] transition-colors"
+                className="modern-card modern-card-hover p-3"
                 data-testid={`label-card-${l.name}`}
               >
                 <div className="flex items-start justify-between gap-2">
@@ -190,7 +190,7 @@ export default function Labels() {
               </div>
             ))}
             {g.items.length === 0 && (
-              <div className="border border-dashed border-[var(--border)] p-4 text-xs text-[var(--text-secondary)] text-center">
+              <div className="modern-card border-dashed p-4 text-xs text-[var(--text-secondary)] text-center">
                 No labels in this bucket.
               </div>
             )}

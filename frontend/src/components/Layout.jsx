@@ -96,7 +96,7 @@ export default function Layout() {
       {/* Main */}
       <main className="flex-1 overflow-auto min-w-0">
         {/* Mobile top bar */}
-        <div className="md:hidden flex items-center gap-3 px-4 py-3 border-b border-[var(--border)] bg-white sticky top-0 z-10">
+        <div className="md:hidden flex items-center gap-3 px-4 py-3 border-b border-[var(--border)] bg-[var(--surface)] sticky top-0 z-10">
           <button onClick={() => setMobileOpen(true)} data-testid="open-sidebar" aria-label="Open menu">
             <List size={22} />
           </button>

@@ -101,7 +101,7 @@ export default function Billing() {
       </p>
 
       {pollMsg && (
-        <div className="border border-[var(--border)] bg-[var(--surface)] p-4 mb-6 text-sm">
+        <div className="modern-card p-4 mb-6 text-sm">
           {pollMsg}
         </div>
       )}
@@ -160,7 +160,7 @@ export default function Billing() {
 
       {/* Feature comparison */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
-        <div className="border border-[var(--border)] p-6">
+        <div className="modern-card p-6">
           <div className="overline">Free</div>
           <div className="font-display font-bold text-2xl mt-2">$0</div>
           <ul className="mt-4 space-y-1.5 text-sm">
