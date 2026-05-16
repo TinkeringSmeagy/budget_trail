@@ -280,7 +280,11 @@ async def csv_import(
         if mcc_col and mcc_col in df.columns:
             m = row.get(mcc_col)
             if m is not None and str(m).strip().lower() not in {"", "nan", "none"}:
-                mcc_val = str(m).strip()
+                mcc_s = str(m).strip()
+                # pandas may have inferred numeric column → strip trailing '.0'
+                if mcc_s.endswith(".0"):
+                    mcc_s = mcc_s[:-2]
+                mcc_val = mcc_s
 
         bank_raw = None
         if bank_category_col and bank_category_col in df.columns:

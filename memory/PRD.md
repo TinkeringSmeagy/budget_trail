@@ -141,3 +141,44 @@ Web app for treating household finances like a business: import bank/credit-card
 ## Security notes
 - Share tokens: 40-char hex (uuid4 x2). Adequate entropy; rate-limited extension requests.
 - Preferences validation: enum-strict for theme/font/palette/text_size; name capped at 80 chars.
+
+## Iteration 6 (2026-02) - Editable fine-grained Labels + Ledger UX
+- ✅ **Two-tier categorization** model:
+  - `bucket` (revenue / fixed_cost / discretionary / asset / uncategorized) – drives P&L
+  - `label` (e.g. "Groceries", "Dining Out", "Salary") – user-facing fine-grained tag
+  - Each label has a bucket mapping; transaction.category auto-syncs when label is set
+- ✅ **`/api/labels` CRUD** (new module `labels.py`):
+  - 33 default labels auto-seeded on first read (covers common household categories across all 4 buckets)
+  - POST creates, PATCH renames/edits bucket/keywords/MCC and propagates rename to all transactions+rules
+  - DELETE clears transaction.label refs (keeps bucket for P&L continuity) and removes label-targeted rules
+- ✅ **Smart categorization engine** (priority order):
+  1. User custom rules (label or bucket)
+  2. History — same normalized description previously labelled → most-frequent label wins
+  3. MCC code match on user labels (with prefix/range fallback for healthcare 8000-8099, airline 4500-4599, hotel 3500-3999)
+  4. Bank-provided category column → match label by name
+  5. Label keyword scan (longest-keyword-wins)
+  6. Sign heuristic → revenue
+  7. Uncategorized
+- ✅ **CSV import** accepts `mcc_col` (4th optional column); stores `desc_norm` for fast history lookup; categorization summary now has 7 source keys
+- ✅ **Bug fix**: pandas float64 inference on MCC column with blank cells produced "5411.0" — now stripped to "5411" so MCC categorization works on real-world CSVs
+- ✅ **Rules with labels**: `POST /api/rules` now accepts `label` field; rule targeting a label auto-sets bucket from label's bucket; Rules page UI groups Apply selector by labels vs buckets-only
+- ✅ **Bulk endpoint** new action: `action="label"` with `label="<name>"` or `"__clear__"`; updates both label and bucket atomically
+- ✅ **Ledger UX**:
+  - AlertDialog replaces `window.confirm` for delete (single + bulk) — fixes silent-noop issue in browsers blocking native confirm
+  - Trash icon styled as a more prominent button with hover state + dedicated "Delete" column header
+  - Mobile delete button shows text+icon (more discoverable)
+  - New `LabelCombobox` component (shadcn Command + Popover) for autocomplete label picking
+  - New Label column + Bucket column in desktop table; mobile cards show both
+- ✅ **Frontend pages**:
+  - New `/labels` route — manage labels with grouped cards, edit/delete dialogs, MCC code editor
+  - Sidebar nav adds "Labels" entry
+- ✅ Tests: 12/13 v6 backend tests pass (the 13th flagged MCC bug, now fixed)
+
+## Backlog (post-iteration 6)
+- P2: Re-categorize background job (re-categorize 1000+ transactions can be slow inline)
+- P2: Auto-create rule prompt when user manually labels a transaction ("Always label STARBUCKS as Coffee/Snacks?")
+- P2: Budgets per label with progress bars + alerts
+- P2: Recurring transaction detection (subscriptions auto-flagged)
+- P2: Multi-account/household — invite partner with shared ledger
+- P3: Mobile receipt scanner (OCR → auto-create transaction)
+- P3: Refactor `backend/server.py` (split CSV import + transactions into separate modules)
