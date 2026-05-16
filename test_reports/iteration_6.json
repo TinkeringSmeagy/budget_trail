@@ -1,0 +1,49 @@
+{
+  "summary": "Iteration 6 testing complete. Backend: 12/13 pytest pass covering Labels CRUD (list auto-seeds 33 defaults, create, duplicate-409, invalid-bucket, PATCH rename propagates to txns, DELETE clears txn.label), CSV import returns all 7 categorization keys, individual delete, bulk delete, bulk label apply + clear, PATCH label syncs bucket from label, rules-with-label flow, public extension request + approve, justification validation. 1 backend failure exposes a real bug in CSV MCC categorization. Frontend verified end-to-end: /labels page renders 33 defaults grouped by bucket; add/edit/delete-label dialogs work (created+deleted TEST_UILbl_X1); Ledger delete dialog (confirm-delete-dialog) appears for individual delete; bulk-action-bar shows on row-checkbox select; confirm-bulk-delete-dialog opens correctly; /shares page lists 4 active shares; /rules page loads.",
+  "backend_issues": {
+    "critical": [
+      {
+        "endpoint": "POST /api/csv/import (suggest_label MCC path)",
+        "issue": "When the uploaded CSV's MCC column contains any blank cells, pandas infers the column as float64 and str(m).strip() returns e.g. '5411.0' (with a trailing .0). The MCC check `if mcc_s in (l.get('mcc_codes') or [])` then fails because mcc_codes stores plain strings like '5411'. Repro: import a 2-row CSV where row1 has no MCC and row2 has MCC 5411 -> row2 label is None instead of Groceries. Fix in /app/backend/server.py csv_import: when extracting mcc_val, also strip a trailing '.0' (e.g. `if mcc_val.endswith('.0'): mcc_val = mcc_val[:-2]`) OR read the column as string via `df[mcc_col] = df[mcc_col].astype(str).str.replace(r'\\.0$','',regex=True).replace({'nan':None})`. Standalone single-row imports work (column stays int).",
+        "priority": "HIGH"
+      }
+    ],
+    "minor": [
+      {
+        "endpoint": "GET /api/share/{token}",
+        "issue": "Public share has no bare /api/share/{token} endpoint - only /api/share/{token}/info, /pl, /transactions, /spending, /extension. Documented as such in spec; testing tool note only."
+      }
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_smeagy_v6.py",
+    "/app/test_reports/pytest/pytest_v6.xml"
+  ],
+  "action_items": [
+    "FIX (HIGH): Normalize MCC value in csv_import to strip trailing '.0' coming from pandas float64 inference, so MCC categorization works whenever the column has any empty cells. Without this fix, the entire MCC autosuggest path silently fails for typical real-world CSVs.",
+    "(Doc) Review request mentions data-testid='select-all-checkbox', but Ledger.jsx uses data-testid='select-all'. Either update spec or rename to match. Non-blocking.",
+    "(Carry-over reminder) shares.py reject_extension still updates the document before verifying ownership (flagged in iteration 5)."
+  ],
+  "critical_code_review_comments": [
+    "labels.py suggest_label MCC step compares mcc_codes (stored as plain strings) with str(mcc_value) from pandas - fragile when columns are float typed. Centralise MCC normalisation (always 4-digit string, no '.0').",
+    "server.py csv_import bank_category match in suggest_label is case-insensitive only at the lookup level; if a default label name has slashes (e.g. 'Coffee/Snacks' or 'Rent/Mortgage'), bank category column 'Rent' will not match because by_name keys are full names. Consider building an extra index on the first slash-split token.",
+    "labels.py update_label: when both rename AND bucket change happen in same request, the second update_many uses `label['name'] if not rename_from else update['name']` - correct, but worth a comment / test. Covered indirectly by test_patch_rename_propagates.",
+    "labels.py delete_label removes related category_rules entirely (not just clearing label field). This silently deletes user-configured rules if they reference a deleted label - consider clearing only the `label` field on rules and leaving them as bucket-only rules, or warn the user in the UI before delete.",
+    "server.py csv_import keys cat_sources to source string returned by suggest_label - if a new source string is ever introduced, the response will silently include it without a schema bump. Add a Literal[...] type to enforce."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_smeagy_v6.py (created)"
+  ],
+  "success_rate": {"backend": "92% (12/13)", "frontend": "100% on tested flows"},
+  "test_credentials": "demo@example.com / demo1234 (existing Pro). Brand-new email registered per-session for destructive label/CSV/bulk tests to preserve demo's 9 sample transactions.",
+  "seed_data_creation": "Each session registers a fresh `test_v6_<uuid>@example.com` user (Pro grant not needed for Labels/Ledger/CSV/Rules paths). Public extension request goes against a TEST_Accountant_v6 share that the test creates and deletes within demo's account.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Use /app/backend/tests/test_smeagy_v6.py as regression. The single failing test test_categorization_returns_all_seven_keys pins down a real backend bug (MCC float-to-string). After the fix in csv_import, this test should pass. Public share endpoint is /api/share/{token}/info (not bare /{token}). Label combobox testid pattern on Ledger rows is `label-{id}`; delete testid is `delete-txn-{id}`; row checkbox is `row-checkbox-{id}`; select-all checkbox is `select-all` (NOT select-all-checkbox). Frontend backend URL: https://expense-reconcile-5.preview.emergentagent.com. Auth token is raw string at localStorage.auth_token.",
+  "rca of the issue": "Bug: MCC autosuggest never fires when CSV MCC column has any blank cells. RCA: pandas.read_csv promotes a column containing numeric values plus NaN to float64. In server.py csv_import (~line 281) mcc_val = str(m).strip() yields '5411.0'. labels.py suggest_label step 3 checks `if mcc_s in (l.get('mcc_codes') or [])` against stored strings like '5411' -> miss. Result: the MCC priority is silently skipped and rows fall through to keyword/sign_heuristic/uncategorized. Mitigation: cast pandas column to str up-front and strip trailing '.0' (or coerce via Int64 nullable dtype and then str())."
+}

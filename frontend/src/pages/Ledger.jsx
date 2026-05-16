@@ -1,21 +1,28 @@
 import { useEffect, useState, useRef } from "react";
 import { useNavigate } from "react-router-dom";
-import api, { API } from "@/lib/api";
+import api from "@/lib/api";
 import { CategoryChip } from "@/components/CategoryChip";
+import LabelCombobox, { fetchLabels } from "@/components/LabelCombobox";
 import { useAuth } from "@/context/AuthContext";
 import EmailReportDialog from "@/components/EmailReportDialog";
 import {
-  Select, SelectTrigger, SelectValue, SelectContent, SelectItem
+  Select, SelectTrigger, SelectValue, SelectContent, SelectItem,
 } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import {
   DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
 import { toast } from "sonner";
-import { Paperclip, MagnifyingGlass, Trash, X, DownloadSimple, Lock, Crown, EnvelopeSimple } from "@phosphor-icons/react";
+import {
+  Paperclip, MagnifyingGlass, Trash, DownloadSimple, Lock, Crown, EnvelopeSimple,
+} from "@phosphor-icons/react";
 
 const CATS = ["revenue", "fixed_cost", "discretionary", "asset", "uncategorized"];
 
@@ -33,10 +40,15 @@ export default function Ledger() {
   const [isPro, setIsPro] = useState(false);
   const [selectedIds, setSelectedIds] = useState(new Set());
   const [emailOpen, setEmailOpen] = useState(false);
+  const [allLabels, setAllLabels] = useState([]);
+  // Delete confirm state
+  const [delTxn, setDelTxn] = useState(null); // single-row delete target
+  const [delBulkOpen, setDelBulkOpen] = useState(false);
   const fileInputs = useRef({});
 
   useEffect(() => {
     api.get("/subscription/status").then(({ data }) => setIsPro(!!data.active)).catch(() => {});
+    fetchLabels().then(setAllLabels).catch(() => {});
   }, []);
 
   const doExport = async (kind) => {
@@ -85,7 +97,7 @@ export default function Ledger() {
 
   useEffect(() => { load(); /* eslint-disable-next-line */ }, [filterCat]);
 
-  // Bulk operations
+  // Bulk
   const toggleRow = (id) => {
     setSelectedIds((prev) => {
       const next = new Set(prev);
@@ -114,9 +126,24 @@ export default function Ledger() {
       toast.error("Bulk update failed");
     }
   };
-  const bulkDelete = async () => {
+
+  const bulkLabel = async (labelName) => {
     if (selectedIds.size === 0) return;
-    if (!window.confirm(`Delete ${selectedIds.size} transaction${selectedIds.size > 1 ? "s" : ""}?`)) return;
+    try {
+      const { data } = await api.post("/transactions/bulk", {
+        ids: Array.from(selectedIds),
+        action: "label",
+        label: labelName || "__clear__",
+      });
+      toast.success(`Labeled ${data.matched ?? data.updated} transactions`);
+      clearSelection();
+      await load();
+    } catch (err) {
+      toast.error(err.response?.data?.detail || "Bulk label failed");
+    }
+  };
+
+  const confirmBulkDelete = async () => {
     try {
       const { data } = await api.post("/transactions/bulk", {
         ids: Array.from(selectedIds),
@@ -124,6 +151,7 @@ export default function Ledger() {
       });
       toast.success(`Deleted ${data.deleted} transactions`);
       clearSelection();
+      setDelBulkOpen(false);
       await load();
     } catch {
       toast.error("Bulk delete failed");
@@ -134,15 +162,24 @@ export default function Ledger() {
     try {
       const { data } = await api.patch(`/transactions/${id}`, patch);
       setRows((prev) => prev.map((r) => (r.id === id ? data : r)));
-    } catch {
-      toast.error("Update failed");
+    } catch (err) {
+      toast.error(err.response?.data?.detail || "Update failed");
     }
   };
 
-  const deleteRow = async (id) => {
-    if (!window.confirm("Delete this transaction?")) return;
-    await api.delete(`/transactions/${id}`);
-    setRows((prev) => prev.filter((r) => r.id !== id));
+  const confirmDeleteRow = async () => {
+    const id = delTxn?.id;
+    if (!id) return;
+    try {
+      await api.delete(`/transactions/${id}`);
+      setRows((prev) => prev.filter((r) => r.id !== id));
+      setSelectedIds((prev) => { const n = new Set(prev); n.delete(id); return n; });
+      toast.success("Transaction deleted");
+    } catch {
+      toast.error("Delete failed");
+    } finally {
+      setDelTxn(null);
+    }
   };
 
   const uploadReceipt = async (txnId, file) => {
@@ -206,14 +243,25 @@ export default function Ledger() {
 
       {/* Bulk action bar */}
       {selectedIds.size > 0 && (
-        <div className="border border-[var(--primary)] bg-[#eef2ff] px-4 py-2 mb-3 flex items-center gap-3" data-testid="bulk-action-bar">
+        <div className="border border-[var(--primary)] bg-[#eef2ff] px-4 py-2 mb-3 flex flex-wrap items-center gap-3" data-testid="bulk-action-bar">
           <span className="text-sm font-medium" data-testid="bulk-count">
             {selectedIds.size} selected
           </span>
           <span className="text-xs text-[var(--text-secondary)]">·</span>
+          <Select onValueChange={bulkLabel}>
+            <SelectTrigger className="rounded-none h-8 w-52 bg-white" data-testid="bulk-label">
+              <SelectValue placeholder="Set label…" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="__clear__" data-testid="bulk-label-item-clear">— Clear label —</SelectItem>
+              {allLabels.map((l) => (
+                <SelectItem key={l.id} value={l.name} data-testid={`bulk-label-item-${l.name}`}>{l.name}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
           <Select onValueChange={bulkCategorize}>
             <SelectTrigger className="rounded-none h-8 w-48 bg-white" data-testid="bulk-category">
-              <SelectValue placeholder="Set category…" />
+              <SelectValue placeholder="Set bucket…" />
             </SelectTrigger>
             <SelectContent>
               {CATS.map((c) => <SelectItem key={c} value={c}>{c.replace("_", " ")}</SelectItem>)}
@@ -222,7 +270,7 @@ export default function Ledger() {
           <Button
             variant="outline"
             className="rounded-none h-8 border-[var(--danger)] text-[var(--danger)] hover:bg-red-50"
-            onClick={bulkDelete}
+            onClick={() => setDelBulkOpen(true)}
             data-testid="bulk-delete"
           >
             <Trash size={14} className="mr-1" /> Delete
@@ -251,7 +299,7 @@ export default function Ledger() {
             <SelectValue placeholder="All categories" />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">All categories</SelectItem>
+            <SelectItem value="all">All buckets</SelectItem>
             {CATS.map((c) => <SelectItem key={c} value={c}>{c.replace("_", " ")}</SelectItem>)}
           </SelectContent>
         </Select>
@@ -274,18 +322,19 @@ export default function Ledger() {
               <th className="text-left w-28">Date</th>
               <th className="text-left">Description</th>
               <th className="text-right w-32">Amount</th>
-              <th className="text-left w-48">Category</th>
+              <th className="text-left w-52">Label</th>
+              <th className="text-left w-36">Bucket</th>
               <th className="text-left">Comment</th>
-              <th className="text-left w-28">Receipt</th>
-              <th className="w-10"></th>
+              <th className="text-left w-24">Receipt</th>
+              <th className="w-14 text-right pr-3">Delete</th>
             </tr>
           </thead>
           <tbody>
             {loading && (
-              <tr><td colSpan={8} className="text-center py-8 text-[var(--text-secondary)]">Loading…</td></tr>
+              <tr><td colSpan={9} className="text-center py-8 text-[var(--text-secondary)]">Loading…</td></tr>
             )}
             {!loading && rows.length === 0 && (
-              <tr><td colSpan={8} className="text-center py-12 text-[var(--text-secondary)]">
+              <tr><td colSpan={9} className="text-center py-12 text-[var(--text-secondary)]">
                 No transactions. Import a CSV to get started.
               </td></tr>
             )}
@@ -302,6 +351,14 @@ export default function Ledger() {
                 <td>{r.description}</td>
                 <td className={`text-right font-mono-num ${r.amount >= 0 ? "num-positive" : "num-negative"}`}>
                   {fmt(r.amount)}
+                </td>
+                <td>
+                  <LabelCombobox
+                    value={r.label}
+                    bucket={r.category}
+                    onChange={(name) => updateRow(r.id, { label: name ?? "" })}
+                    testId={`label-${r.id}`}
+                  />
                 </td>
                 <td>
                   <Select value={r.category} onValueChange={(v) => updateRow(r.id, { category: v })}>
@@ -353,8 +410,14 @@ export default function Ledger() {
                     </>
                   )}
                 </td>
-                <td>
-                  <button onClick={() => deleteRow(r.id)} className="text-[var(--text-secondary)] hover:text-[var(--danger)]" data-testid={`delete-txn-${r.id}`}>
+                <td className="text-right pr-3">
+                  <button
+                    onClick={() => setDelTxn(r)}
+                    className="inline-flex items-center justify-center w-7 h-7 text-[var(--text-secondary)] hover:text-white hover:bg-[var(--danger)] border border-transparent hover:border-[var(--danger)] transition-colors"
+                    data-testid={`delete-txn-${r.id}`}
+                    aria-label="Delete transaction"
+                    title="Delete transaction"
+                  >
                     <Trash size={14} />
                   </button>
                 </td>
@@ -396,6 +459,13 @@ export default function Ledger() {
                 </div>
                 <div className="text-xs text-[var(--text-secondary)] font-mono-num mt-0.5">{r.date}</div>
                 <div className="mt-2 flex flex-wrap items-center gap-2">
+                  <LabelCombobox
+                    value={r.label}
+                    bucket={r.category}
+                    onChange={(name) => updateRow(r.id, { label: name ?? "" })}
+                    size="xs"
+                    testId={`label-mobile-${r.id}`}
+                  />
                   <Select value={r.category} onValueChange={(v) => updateRow(r.id, { category: v })}>
                     <SelectTrigger className="rounded-none h-7 px-2 border-[var(--border)] w-auto" data-testid={`category-select-mobile-${r.id}`}>
                       <CategoryChip cat={r.category} />
@@ -428,8 +498,12 @@ export default function Ledger() {
                       </button>
                     </>
                   )}
-                  <button onClick={() => deleteRow(r.id)} className="ml-auto text-[var(--text-secondary)]" data-testid={`delete-txn-mobile-${r.id}`}>
-                    <Trash size={14} />
+                  <button
+                    onClick={() => setDelTxn(r)}
+                    className="ml-auto inline-flex items-center gap-1 text-xs text-[var(--danger)] border border-[var(--danger)] px-2 py-1 hover:bg-[var(--danger)] hover:text-white transition-colors"
+                    data-testid={`delete-txn-mobile-${r.id}`}
+                  >
+                    <Trash size={12} /> Delete
                   </button>
                 </div>
                 <Input
@@ -446,20 +520,67 @@ export default function Ledger() {
         ))}
       </div>
 
-      {/* Lightbox */}
+      {/* Receipt lightbox */}
       <Dialog open={!!previewUrl} onOpenChange={(o) => { if (!o) { URL.revokeObjectURL(previewUrl); setPreviewUrl(null); } }}>
         <DialogContent className="max-w-3xl rounded-none">
           <DialogHeader>
             <DialogTitle>Receipt</DialogTitle>
           </DialogHeader>
           {previewUrl && (
-            previewUrl.endsWith(".pdf") || previewUrl.startsWith("blob:")
-              ? <img src={previewUrl} alt="Receipt" className="w-full max-h-[70vh] object-contain" />
-              : null
+            <img src={previewUrl} alt="Receipt" className="w-full max-h-[70vh] object-contain" />
           )}
         </DialogContent>
       </Dialog>
-      {/* Email Report Dialog */}
+
+      {/* Single delete confirm */}
+      <AlertDialog open={!!delTxn} onOpenChange={(o) => !o && setDelTxn(null)}>
+        <AlertDialogContent className="rounded-none" data-testid="confirm-delete-dialog">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete transaction?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {delTxn && (
+                <span>
+                  <strong>{delTxn.description}</strong>{" "}
+                  <span className="text-[var(--text-secondary)]">({delTxn.date}, {fmt(delTxn.amount)})</span> will be permanently removed from your ledger.
+                </span>
+              )}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="rounded-none" data-testid="confirm-delete-cancel">Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className="rounded-none bg-[var(--danger)] hover:bg-red-700"
+              onClick={confirmDeleteRow}
+              data-testid="confirm-delete-confirm"
+            >
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Bulk delete confirm */}
+      <AlertDialog open={delBulkOpen} onOpenChange={setDelBulkOpen}>
+        <AlertDialogContent className="rounded-none" data-testid="confirm-bulk-delete-dialog">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete {selectedIds.size} transaction{selectedIds.size !== 1 ? "s" : ""}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This permanently removes the selected transactions from your ledger. Receipts attached to them remain in storage.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="rounded-none">Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className="rounded-none bg-[var(--danger)] hover:bg-red-700"
+              onClick={confirmBulkDelete}
+              data-testid="confirm-bulk-delete-confirm"
+            >
+              Delete {selectedIds.size}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
       <EmailReportDialog
         open={emailOpen}
         onOpenChange={setEmailOpen}

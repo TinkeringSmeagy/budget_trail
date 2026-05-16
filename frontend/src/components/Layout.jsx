@@ -2,7 +2,7 @@ import { useNavigate, useLocation, NavLink, Outlet } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
 import {
   ChartLineUp, Receipt, UploadSimple, SignOut, Vault, Funnel, Crown,
-  AddressBook, CalendarBlank, List, X, ChartPie, ShareNetwork, Gear,
+  AddressBook, CalendarBlank, List, X, ChartPie, ShareNetwork, Gear, Tag,
 } from "@phosphor-icons/react";
 import { useState, useEffect } from "react";
 
@@ -11,6 +11,7 @@ const NAV = [
   { to: "/ledger",    label: "Ledger",    icon: Receipt,     testid: "nav-ledger" },
   { to: "/spending",  label: "Spending",  icon: ChartPie,    testid: "nav-spending" },
   { to: "/upload",    label: "Import CSV", icon: UploadSimple, testid: "nav-upload" },
+  { to: "/labels",    label: "Labels",    icon: Tag,         testid: "nav-labels" },
   { to: "/rules",     label: "Rules",     icon: Funnel,      testid: "nav-rules" },
   { to: "/contacts",  label: "Contacts",  icon: AddressBook, testid: "nav-contacts" },
   { to: "/reports",   label: "Reports",   icon: CalendarBlank, testid: "nav-reports" },

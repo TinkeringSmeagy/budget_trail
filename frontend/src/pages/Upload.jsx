@@ -13,7 +13,7 @@ export default function Upload() {
   const fileRef = useRef(null);
   const [file, setFile] = useState(null);
   const [preview, setPreview] = useState(null); // {columns, sample, filename}
-  const [mapping, setMapping] = useState({ date_col: "", description_col: "", amount_col: "", bank_category_col: "" });
+  const [mapping, setMapping] = useState({ date_col: "", description_col: "", amount_col: "", bank_category_col: "", mcc_col: "" });
   const [busy, setBusy] = useState(false);
   const [step, setStep] = useState(1);
   const [result, setResult] = useState(null);
@@ -36,6 +36,7 @@ export default function Upload() {
         description_col: guess(data.columns, ["description", "merchant", "memo", "narrative", "details"]),
         amount_col: guess(data.columns, ["amount", "debit", "value"]),
         bank_category_col: guess(data.columns, ["category", "type"]),
+        mcc_col: guess(data.columns, ["mcc", "merchant category", "mcc_code"]),
       });
       setStep(2);
     } catch (e) {
@@ -58,6 +59,9 @@ export default function Upload() {
       fd.append("amount_col", mapping.amount_col);
       if (mapping.bank_category_col) {
         fd.append("bank_category_col", mapping.bank_category_col);
+      }
+      if (mapping.mcc_col) {
+        fd.append("mcc_col", mapping.mcc_col);
       }
       const { data } = await api.post("/csv/import", fd, {
         headers: { "Content-Type": "multipart/form-data" },
@@ -152,22 +156,41 @@ export default function Upload() {
           </div>
 
           {/* Optional bank category column */}
-          <div>
-            <div className="overline mb-1">
-              Bank category column <span className="text-[var(--text-secondary)] normal-case tracking-normal">(optional · auto-classify using your bank's labels)</span>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <div className="overline mb-1">
+                Bank category column <span className="text-[var(--text-secondary)] normal-case tracking-normal">(optional)</span>
+              </div>
+              <Select
+                value={mapping.bank_category_col || "__NONE__"}
+                onValueChange={(v) => setMapping({...mapping, bank_category_col: v === "__NONE__" ? "" : v})}
+              >
+                <SelectTrigger className="rounded-none" data-testid="map-bank_category_col">
+                  <SelectValue placeholder="— None —" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__NONE__">— None —</SelectItem>
+                  {preview.columns.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}
+                </SelectContent>
+              </Select>
             </div>
-            <Select
-              value={mapping.bank_category_col || "__NONE__"}
-              onValueChange={(v) => setMapping({...mapping, bank_category_col: v === "__NONE__" ? "" : v})}
-            >
-              <SelectTrigger className="rounded-none" data-testid="map-bank_category_col">
-                <SelectValue placeholder="— None (use built-in rules) —" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="__NONE__">— None (use built-in rules) —</SelectItem>
-                {preview.columns.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}
-              </SelectContent>
-            </Select>
+            <div>
+              <div className="overline mb-1">
+                MCC column <span className="text-[var(--text-secondary)] normal-case tracking-normal">(optional · 4-digit merchant code)</span>
+              </div>
+              <Select
+                value={mapping.mcc_col || "__NONE__"}
+                onValueChange={(v) => setMapping({...mapping, mcc_col: v === "__NONE__" ? "" : v})}
+              >
+                <SelectTrigger className="rounded-none" data-testid="map-mcc_col">
+                  <SelectValue placeholder="— None —" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__NONE__">— None —</SelectItem>
+                  {preview.columns.map((c) => <SelectItem key={c} value={c}>{c}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
           </div>
 
           {/* Sample preview */}
@@ -237,11 +260,13 @@ export default function Upload() {
               <div className="overline mb-2">How each transaction was categorized</div>
               <div className="space-y-1 text-xs">
                 {[
-                  ["bank_mapped", "From your bank's category column", "var(--success)"],
+                  ["bank_mapped", "Matched your bank's category column", "var(--success)"],
                   ["user_rule", "From your custom rules", "var(--primary)"],
-                  ["builtin", "From built-in keyword rules", "var(--cat-fixed)"],
+                  ["history", "Inferred from past transactions", "var(--cat-asset)"],
+                  ["mcc", "Matched MCC code", "var(--cat-fixed)"],
+                  ["label_keyword", "Matched a label's keywords", "var(--cat-fixed)"],
                   ["sign_heuristic", "Sign-based fallback (revenue)", "var(--cat-discretionary)"],
-                  ["uncategorized", "Uncategorized — add rules to improve this", "var(--text-secondary)"],
+                  ["uncategorized", "Uncategorized — add rules or labels to improve this", "var(--text-secondary)"],
                 ].map(([key, label, color]) => {
                   const v = result.categorization[key];
                   if (!v) return null;

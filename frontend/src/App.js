@@ -17,6 +17,7 @@ import Shares from "@/pages/Shares";
 import PublicShare from "@/pages/PublicShare";
 import Settings from "@/pages/Settings";
 import Billing from "@/pages/Billing";
+import Labels from "@/pages/Labels";
 import Layout from "@/components/Layout";
 
 function ProtectedRoute({ children }) {
@@ -44,6 +45,7 @@ function AppRouter() {
         <Route path="/ledger" element={<Ledger />} />
         <Route path="/spending" element={<Spending />} />
         <Route path="/upload" element={<UploadPage />} />
+        <Route path="/labels" element={<Labels />} />
         <Route path="/rules" element={<Rules />} />
         <Route path="/contacts" element={<Contacts />} />
         <Route path="/reports" element={<Reports />} />

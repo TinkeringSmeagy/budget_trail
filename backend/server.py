@@ -41,9 +41,10 @@ import reports as reports_module
 import spending as spending_module
 import shares as shares_module
 import preferences as preferences_module
+import labels as labels_module
 from encryption import encrypt_str, decrypt_str, encrypt_float, decrypt_float
 from storage import init_storage, put_object, get_object, APP_NAME
-from categorize import suggest_category, CATEGORIES, map_bank_category
+from categorize import CATEGORIES
 
 
 def _fingerprint(user_id: str, date_iso: str, desc: str, amount: float) -> str:
@@ -127,6 +128,7 @@ reports_module.attach_db(db)
 spending_module.attach_db(db)
 shares_module.attach_db(db)
 preferences_module.attach_db(db)
+labels_module.attach_db(db)
 
 app = FastAPI(title="Smeagy Ledger")
 api = APIRouter(prefix="/api")
@@ -147,6 +149,7 @@ async def get_user(request: Request) -> dict:
 class TxnUpdate(BaseModel):
     category: Optional[str] = None
     comment: Optional[str] = None
+    label: Optional[str] = None  # fine-grained label name; "" or null to clear
 
 
 class ColumnMapping(BaseModel):
@@ -165,11 +168,17 @@ def _txn_to_public(doc: dict) -> dict:
         "description": decrypt_str(doc.get("description_enc")) or "",
         "amount": decrypt_float(doc.get("amount_enc")) or 0.0,
         "category": doc.get("category", "uncategorized"),
+        "label": doc.get("label"),
+        "mcc": doc.get("mcc"),
         "comment": decrypt_str(doc.get("comment_enc")),
         "receipt_id": doc.get("receipt_id"),
         "source_file": doc.get("source_file"),
         "created_at": doc.get("created_at"),
     }
+
+
+def _norm_desc(s: str) -> str:
+    return re.sub(r"\s+", " ", (s or "").lower()).strip()
 
 
 # -------- CSV --------
@@ -195,6 +204,7 @@ async def csv_import(
     description_col: str = Form(...),
     amount_col: str = Form(...),
     bank_category_col: Optional[str] = Form(None),
+    mcc_col: Optional[str] = Form(None),
     user=Depends(get_user),
 ):
     raw = await file.read()
@@ -208,8 +218,12 @@ async def csv_import(
     if missing:
         raise HTTPException(400, f"Missing columns: {missing}")
 
-    # Load user-defined rules (applied before built-ins)
+    # Load user-defined rules and labels
     user_rules = await rules_module.fetch_user_rules(user["user_id"])
+    await labels_module.ensure_seeded(user["user_id"])
+    user_labels = await db.user_labels.find(
+        {"user_id": user["user_id"]}, {"_id": 0}
+    ).to_list(length=500)
 
     # Existing fingerprints for dedup
     existing = await db.transactions.find(
@@ -224,8 +238,8 @@ async def csv_import(
     skip_samples: list[dict] = []
     batch_fps: set[str] = set()
     cat_sources: dict[str, int] = {
-        "bank_mapped": 0, "user_rule": 0, "builtin": 0,
-        "sign_heuristic": 0, "uncategorized": 0,
+        "bank_mapped": 0, "user_rule": 0, "history": 0, "mcc": 0,
+        "label_keyword": 0, "sign_heuristic": 0, "uncategorized": 0,
     }
 
     def _note_skip(reason: str, row_idx: int, raw_row: dict):
@@ -234,7 +248,7 @@ async def csv_import(
         skip_reasons[reason] = skip_reasons.get(reason, 0) + 1
         if len(skip_samples) < 5:
             skip_samples.append({
-                "row": int(row_idx) + 2,  # +1 header, +1 1-based
+                "row": int(row_idx) + 2,
                 "reason": reason,
                 "data": {k: str(v)[:80] for k, v in raw_row.items() if k in [date_col, description_col, amount_col]},
             })
@@ -261,24 +275,41 @@ async def csv_import(
             duplicates += 1
             continue
         batch_fps.add(fp)
-        # Bank-provided category takes precedence when valid
-        cat = None
-        source = None
+
+        mcc_val = None
+        if mcc_col and mcc_col in df.columns:
+            m = row.get(mcc_col)
+            if m is not None and str(m).strip().lower() not in {"", "nan", "none"}:
+                mcc_val = str(m).strip()
+
+        bank_raw = None
         if bank_category_col and bank_category_col in df.columns:
-            cat = map_bank_category(row.get(bank_category_col))
-            if cat:
-                source = "bank_mapped"
-        if not cat:
-            cat, source = suggest_category(desc, amt_parsed, user_rules=user_rules)
-        cat_sources[source] = cat_sources.get(source, 0) + 1
+            b = row.get(bank_category_col)
+            if b is not None and str(b).strip().lower() not in {"", "nan", "none"}:
+                bank_raw = str(b).strip()
+
+        sugg = await labels_module.suggest_label(
+            user_id=user["user_id"],
+            description=desc,
+            amount=amt_parsed,
+            mcc=mcc_val,
+            bank_category_raw=bank_raw,
+            user_rules=user_rules,
+            user_labels=user_labels,
+        )
+        cat_sources[sugg["source"]] = cat_sources.get(sugg["source"], 0) + 1
         docs.append({
             "id": str(uuid.uuid4()),
             "user_id": user["user_id"],
             "date": date_iso,
             "fingerprint": fp,
             "description_enc": encrypt_str(desc),
+            "desc_norm": _norm_desc(desc),
             "amount_enc": encrypt_float(amt_parsed),
-            "category": cat,
+            "category": sugg["bucket"],
+            "label": sugg["label"],
+            "mcc": mcc_val,
+            "bank_category_raw": bank_raw,
             "comment_enc": None,
             "receipt_id": None,
             "source_file": file.filename,
@@ -293,28 +324,50 @@ async def csv_import(
         "duplicates_skipped": duplicates,
         "skip_reasons": skip_reasons,
         "skip_samples": skip_samples,
-        "categorization": cat_sources,  # {bank_mapped: N, user_rule: N, builtin: N, sign_heuristic: N, uncategorized: N}
+        "categorization": cat_sources,
         "filename": file.filename,
     }
 
 
-# Re-apply user rules to existing uncategorized transactions
+# Re-apply user rules + label suggestions to existing transactions
 @api.post("/transactions/recategorize")
 async def recategorize_all(user=Depends(get_user)):
     user_rules = await rules_module.fetch_user_rules(user["user_id"])
+    await labels_module.ensure_seeded(user["user_id"])
+    user_labels = await db.user_labels.find(
+        {"user_id": user["user_id"]}, {"_id": 0}
+    ).to_list(length=500)
     cursor = db.transactions.find({"user_id": user["user_id"]}, {"_id": 0})
     rows = await cursor.to_list(length=100000)
     updated = 0
     for d in rows:
         desc = decrypt_str(d.get("description_enc")) or ""
         amt = decrypt_float(d.get("amount_enc")) or 0.0
-        new_cat, _ = suggest_category(desc, amt, user_rules=user_rules)
+        sugg = await labels_module.suggest_label(
+            user_id=user["user_id"],
+            description=desc,
+            amount=amt,
+            mcc=d.get("mcc"),
+            bank_category_raw=d.get("bank_category_raw"),
+            user_rules=user_rules,
+            user_labels=user_labels,
+        )
+        new_cat = sugg["bucket"]
+        new_label = sugg["label"]
+        patch = {}
         if new_cat != d.get("category"):
+            patch["category"] = new_cat
+        if new_label != d.get("label"):
+            patch["label"] = new_label
+        if not d.get("desc_norm"):
+            patch["desc_norm"] = _norm_desc(desc)
+        if patch:
             await db.transactions.update_one(
                 {"id": d["id"], "user_id": user["user_id"]},
-                {"$set": {"category": new_cat}},
+                {"$set": patch},
             )
-            updated += 1
+            if "category" in patch or "label" in patch:
+                updated += 1
     return {"updated": updated, "scanned": len(rows)}
 
 
@@ -347,6 +400,21 @@ async def update_txn(txn_id: str, body: TxnUpdate, user=Depends(get_user)):
         if body.category not in CATEGORIES:
             raise HTTPException(400, "Invalid category")
         update["category"] = body.category
+    if body.label is not None:
+        label_name = body.label.strip()
+        if label_name == "":
+            update["label"] = None
+        else:
+            lbl = await db.user_labels.find_one(
+                {"user_id": user["user_id"], "name": re.compile(f"^{re.escape(label_name)}$", re.IGNORECASE)},
+                {"_id": 0},
+            )
+            if not lbl:
+                raise HTTPException(400, f"Unknown label: {label_name}. Create it first in /labels.")
+            update["label"] = lbl["name"]
+            # Sync bucket from label unless user explicitly set category in same request
+            if body.category is None:
+                update["category"] = lbl["bucket"]
     if body.comment is not None:
         update["comment_enc"] = encrypt_str(body.comment) if body.comment else None
     if not update:
@@ -378,8 +446,9 @@ async def clear_all(user=Depends(get_user)):
 # -------- Bulk operations --------
 class BulkAction(BaseModel):
     ids: List[str]
-    action: str  # "categorize" | "delete"
+    action: str  # "categorize" | "delete" | "label"
     category: Optional[str] = None
+    label: Optional[str] = None
 
 
 @api.post("/transactions/bulk")
@@ -398,6 +467,32 @@ async def bulk_transactions(body: BulkAction, user=Depends(get_user)):
             "updated": res.modified_count,
             "action": "categorize",
             "category": body.category,
+        }
+    if body.action == "label":
+        if not body.label:
+            raise HTTPException(400, "label required")
+        if body.label.strip().lower() == "__clear__":
+            res = await db.transactions.update_many(
+                {"id": {"$in": body.ids}, "user_id": user["user_id"]},
+                {"$set": {"label": None}},
+            )
+            return {"matched": res.matched_count, "updated": res.modified_count, "action": "label", "label": None}
+        lbl = await db.user_labels.find_one(
+            {"user_id": user["user_id"], "name": re.compile(f"^{re.escape(body.label.strip())}$", re.IGNORECASE)},
+            {"_id": 0},
+        )
+        if not lbl:
+            raise HTTPException(400, f"Unknown label: {body.label}")
+        res = await db.transactions.update_many(
+            {"id": {"$in": body.ids}, "user_id": user["user_id"]},
+            {"$set": {"label": lbl["name"], "category": lbl["bucket"]}},
+        )
+        return {
+            "matched": res.matched_count,
+            "updated": res.modified_count,
+            "action": "label",
+            "label": lbl["name"],
+            "bucket": lbl["bucket"],
         }
     if body.action == "delete":
         res = await db.transactions.delete_many(
@@ -561,6 +656,7 @@ app.include_router(spending_module.router)
 app.include_router(shares_module.mgmt_router)
 app.include_router(shares_module.public_router)
 app.include_router(preferences_module.router)
+app.include_router(labels_module.router)
 app.include_router(api)
 
 app.add_middleware(
@@ -582,10 +678,13 @@ async def startup():
     # Indices
     await db.transactions.create_index([("user_id", 1), ("date", -1)])
     await db.transactions.create_index([("user_id", 1), ("category", 1)])
+    await db.transactions.create_index([("user_id", 1), ("label", 1)])
+    await db.transactions.create_index([("user_id", 1), ("desc_norm", 1)])
     await db.transactions.create_index([("user_id", 1), ("fingerprint", 1)])
     await db.users.create_index("email", unique=True)
     await db.user_sessions.create_index("session_token", unique=True)
     await db.category_rules.create_index([("user_id", 1), ("priority", 1)])
+    await db.user_labels.create_index([("user_id", 1), ("name", 1)], unique=True)
     await db.payment_transactions.create_index("session_id", unique=True)
     await db.subscriptions.create_index("user_id", unique=True)
     await db.contacts.create_index([("user_id", 1), ("email", 1)], unique=True)
