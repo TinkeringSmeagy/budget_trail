@@ -1,65 +1,81 @@
 {
-  "theme": "LIGHT",
-  "archetype": "4 (Swiss & High-Contrast)",
-  "typography": {
-    "heading_font": "Cabinet Grotesk",
-    "body_font": "IBM Plex Sans",
-    "mono_font": "IBM Plex Mono",
-    "rules": [
-      "Headings use tight letter spacing (tracking-tight)",
-      "Overlines/Labels must be Uppercase + Tiny + Wide Spacing (tracking-[0.2em])",
-      "Line height: tight for headers (leading-none), loose for body (leading-relaxed)",
-      "Financial figures must use tabular numerals or a monospace font (e.g., IBM Plex Mono) for vertical alignment",
-      "Maximum heading size is text-4xl sm:text-5xl for dashboard. text-2xl for widget headers."
-    ]
-  },
-  "colors": {
-    "background": "#FFFFFF",
-    "surface": "#F9FAFB",
-    "surface_hover": "#F3F4F6",
-    "border": "#E5E7EB",
-    "text_primary": "#111827",
-    "text_secondary": "#4B5563",
-    "primary": "#002fa7",
-    "primary_hover": "#002075",
-    "accent_success": "#059669",
-    "accent_warning": "#D97706",
-    "accent_danger": "#DC2626"
-  },
-  "layout": {
-    "grid": "Control Room Grid",
-    "spacing_scale": "p-2, p-4, p-6, p-8",
-    "card_style": "Flat solid surfaces. 1px subtle border, no heavy shadow unless hovered. Sharp or max 8px border-radius.",
-    "sidebar": "Fixed, solid background, high contrast active state."
-  },
-  "components": {
-    "table": {
-      "style": "Dense but readable row height. Clear spacing. Right-aligned numeric values. Subtle row striping or hover states. Status chips for categorized/uncategorized.",
-      "features": "Freeze first column (Transaction), frozen headers, inline category selection."
+  "theme_archetype": "Swiss & High-Contrast (Archetype 4) - Adapted for Fintech",
+  "domain": "Personal Finance SaaS (Household Ledger)",
+  "color_palette": {
+    "light": {
+      "background": "#FAFAFA",
+      "card": "#FFFFFF",
+      "text": "#09090B",
+      "primary": "#1A1A1A",
+      "border": "#E4E4E7",
+      "accents": {
+        "revenue": "#15803D",
+        "fixed_cost": "#475569",
+        "discretionary": "#EA580C",
+        "asset": "#0284C7"
+      }
     },
-    "buttons": {
-      "style": "Sharp edges, solid primary color, distinct hover state with darker tint. Use icons on the left with optical alignment."
-    },
-    "forms": {
-      "style": "Shadcn based. Never use native inputs."
-    },
-    "charts": {
-      "style": "Shadcn chart components (recharts). Use primary, success, warning colors for clear P&L visualization."
+    "dark": {
+      "background": "#09090B",
+      "card": "#0F0F12",
+      "text": "#FAFAFA",
+      "primary": "#FAFAFA",
+      "border": "#27272A",
+      "accents": {
+        "revenue": "#22C55E",
+        "fixed_cost": "#94A3B8",
+        "discretionary": "#F97316",
+        "asset": "#0EA5E9"
+      }
     }
   },
-  "media": {
-    "login_background": "https://static.prod-images.emergentagent.com/jobs/173114b5-6987-4fd5-9c2d-1983081ef943/images/a9144e94da845aa83ba8fd35247aa2c33fefae21e2d9c3fed0b1755c54e7553e.png",
-    "dummy_receipts": [
-      "https://images.unsplash.com/photo-1673874855449-e8620ddfa867?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2ODh8MHwxfHNlYXJjaHwyfHxzdG9yZSUyMHJlY2VpcHQlMjBwYXBlcnxlbnwwfHx8fDE3Nzg5NDQ2NzV8MA&ixlib=rb-4.1.0&q=85",
-      "https://images.unsplash.com/photo-1545941962-1b6654eb8072?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2ODh8MHwxfHNlYXJjaHwxfHxzdG9yZSUyMHJlY2VpcHQlMjBwYXBlcnxlbnwwfHx8fDE3Nzg5NDQ2NzV8MA&ixlib=rb-4.1.0&q=85"
+  "typography": {
+    "font_family_primary": "IBM Plex Sans, system-ui, sans-serif",
+    "font_family_numbers": "IBM Plex Mono, monospace",
+    "headings": "Cabinet Grotesk or IBM Plex Sans with tracking-tight",
+    "weights": {
+      "regular": "400",
+      "medium": "500",
+      "semibold": "600"
+    },
+    "rules": [
+      "Use font-variant-numeric: tabular-nums for all ledger amounts and dashboard metrics.",
+      "Never center align dense table data; right-align numbers, left-align text."
     ]
   },
+  "css_variables_update": ":root {\n  --background: 0 0% 98%;\n  --foreground: 240 10% 3.9%;\n  --card: 0 0% 100%;\n  --card-foreground: 240 10% 3.9%;\n  --popover: 0 0% 100%;\n  --popover-foreground: 240 10% 3.9%;\n  --primary: 240 5.9% 10%;\n  --primary-foreground: 0 0% 98%;\n  --secondary: 240 4.8% 95.9%;\n  --secondary-foreground: 240 5.9% 10%;\n  --muted: 240 4.8% 95.9%;\n  --muted-foreground: 240 3.8% 46.1%;\n  --accent: 240 4.8% 95.9%;\n  --accent-foreground: 240 5.9% 10%;\n  --destructive: 0 84.2% 60.2%;\n  --destructive-foreground: 0 0% 98%;\n  --border: 240 5.9% 90%;\n  --input: 240 5.9% 90%;\n  --ring: 240 5.9% 10%;\n  --radius: 0.5rem;\n  --success: hsl(142, 71%, 29%);\n  --warning: hsl(32, 95%, 44%);\n  --danger: hsl(0, 84.2%, 60.2%);\n  --cat-revenue: hsl(142, 71%, 29%);\n  --cat-fixed: hsl(221, 39%, 46%);\n  --cat-discretionary: hsl(32, 95%, 44%);\n  --cat-asset: hsl(200, 98%, 39%);\n  --bg: hsl(var(--background));\n  --surface: hsl(var(--card));\n  --surface-hover: hsl(var(--accent));\n  --text-primary: hsl(var(--foreground));\n  --text-secondary: hsl(var(--muted-foreground));\n  --text-muted: hsl(240, 3.8%, 60%);\n}\n\nhtml[data-theme=\"dark\"] {\n  --background: 240 10% 3.9%;\n  --foreground: 0 0% 98%;\n  --card: 240 10% 6%;\n  --card-foreground: 0 0% 98%;\n  --popover: 240 10% 6%;\n  --popover-foreground: 0 0% 98%;\n  --primary: 0 0% 98%;\n  --primary-foreground: 240 5.9% 10%;\n  --secondary: 240 3.7% 15.9%;\n  --secondary-foreground: 0 0% 98%;\n  --muted: 240 3.7% 15.9%;\n  --muted-foreground: 240 5% 64.9%;\n  --accent: 240 3.7% 15.9%;\n  --accent-foreground: 0 0% 98%;\n  --destructive: 0 62.8% 40%;\n  --destructive-foreground: 0 0% 98%;\n  --border: 240 3.7% 15.9%;\n  --input: 240 3.7% 15.9%;\n  --ring: 240 4.9% 83.9%;\n  --success: hsl(142, 71%, 45%);\n  --warning: hsl(32, 95%, 54%);\n  --danger: hsl(0, 62.8%, 50%);\n  --cat-revenue: hsl(142, 71%, 45%);\n  --cat-fixed: hsl(215, 20%, 65%);\n  --cat-discretionary: hsl(32, 95%, 54%);\n  --cat-asset: hsl(200, 98%, 48%);\n  --bg: hsl(var(--background));\n  --surface: hsl(var(--card));\n  --surface-hover: hsl(var(--accent));\n  --text-primary: hsl(var(--foreground));\n  --text-secondary: hsl(var(--muted-foreground));\n  --text-muted: hsl(240, 5%, 50%);\n}",
+  "components": {
+    "modern_card": {
+      "recipe": "Use rounded-xl, 1px subtle border, and a very light box-shadow. In dark mode, replace shadow with a subtle inner top-border highlight for a 'Linear' aesthetic.",
+      "tailwind_classes": "bg-card text-card-foreground rounded-xl border border-border shadow-sm dark:shadow-none",
+      "custom_css_class": ".modern-card { background-color: var(--surface); border-radius: 12px; border: 1px solid hsl(var(--border)); box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05); transition: transform 0.2s ease, box-shadow 0.2s ease; } html[data-theme=\"dark\"] .modern-card { box-shadow: inset 0 1px 0 0 rgba(255,255,255,0.05); }",
+      "example_usage": "<div className=\"modern-card p-6 flex flex-col gap-4\"><h3 className=\"text-lg font-medium\">KPI Title</h3>...</div>"
+    },
+    "button_system": {
+      "primary": "bg-primary text-primary-foreground font-medium shadow-sm hover:opacity-90 transition-opacity",
+      "secondary": "bg-secondary text-secondary-foreground font-medium hover:bg-secondary/80 border border-transparent",
+      "outline": "border border-input bg-background hover:bg-accent hover:text-accent-foreground font-medium",
+      "ghost": "hover:bg-accent hover:text-accent-foreground font-medium",
+      "destructive": "bg-destructive text-destructive-foreground font-medium hover:bg-destructive/90 shadow-sm",
+      "focus_states": "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+    },
+    "mobile_ledger_pattern": {
+      "description": "Convert flat list items into stacked, grouped cards for mobile. Use flex-col and ensure data hierarchy: Date/Category > Payee > Amount.",
+      "example_jsx": "<div className=\"flex flex-col gap-3 md:hidden\">\n  {transactions.map(t => (\n    <div key={t.id} className=\"modern-card p-4 flex flex-col gap-3\">\n      <div className=\"flex justify-between items-center\">\n        <span className=\"text-xs text-muted-foreground font-medium uppercase tracking-wider\">{t.date}</span>\n        <span className=\"px-2 py-1 text-[10px] font-semibold rounded-md bg-accent text-accent-foreground border border-border\">{t.category}</span>\n      </div>\n      <div className=\"flex justify-between items-end\">\n        <div className=\"flex flex-col\">\n          <span className=\"text-sm font-medium text-foreground\">{t.merchant}</span>\n          <span className=\"text-xs text-muted-foreground line-clamp-1\">{t.comments}</span>\n        </div>\n        <span className={`text-base font-semibold font-mono-num ${t.amount > 0 ? 'text-success' : 'text-foreground'}`}>{t.amount}</span>\n      </div>\n    </div>\n  ))}\n</div>"
+    }
+  },
+  "charts_theming": {
+    "recharts_guidance": "Use CSS variables directly for Recharts fills/strokes so they react to the theme toggle automatically. Do NOT hardcode hex values in JSX.",
+    "implementation": "<Bar dataKey=\"revenue\" fill=\"var(--cat-revenue)\" radius={[4, 4, 0, 0]} />",
+    "tooltip": "Ensure Recharts tooltip uses bg-card, border-border, and text-foreground to match the theme."
+  },
   "instructions_to_main_agent": [
-    "Install and use @phosphor-icons/react for dense dashboard icons.",
-    "Use Shadcn UI components heavily customized to match the Swiss & High-Contrast theme (remove heavy shadows, use sharp 1px borders).",
-    "Ensure the Ledger View has an inline dropdown for category selection and an inline text input for comments.",
-    "Implement a receipt lightbox preview that opens on clicking the dummy receipt thumbnail.",
-    "For the dashboard cards, use the 'Control Room' grid strategy. Dense, high data correlation.",
-    "Include 'data-testid' on all interactive elements."
+    "1. Replace the entire CSS variables block in /app/frontend/src/index.css (both :root and html[data-theme='dark']) with the provided 'css_variables_update'. This merges Shadcn and custom variables cleanly.",
+    "2. Add the custom '.modern-card' and hover variants to index.css and apply it to KPI cards, Budget progress containers, and the mobile ledger rows.",
+    "3. Refactor the mobile Ledger view to use the stacked card pattern detailed in 'mobile_ledger_pattern', preserving the tabular layout only for desktop (md:table).",
+    "4. Ensure all Recharts components use var(--cat-*) directly for their fills/strokes, as they are now parsed as hsl(...) inside the CSS block.",
+    "5. Update Shadcn button variants to use the exact classes specified in 'button_system' to maintain consistent visual weight.",
+    "6. Apply 'data-testid' attributes to all new buttons and cards for automated testing.",
+    "7. Guarantee contrast ratios meet WCAG AA by strictly using text-foreground on bg-background and text-muted-foreground for secondary info."
   ]
 }
