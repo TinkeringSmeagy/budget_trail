@@ -176,9 +176,31 @@ Web app for treating household finances like a business: import bank/credit-card
 
 ## Backlog (post-iteration 6)
 - P2: Re-categorize background job (re-categorize 1000+ transactions can be slow inline)
-- P2: Auto-create rule prompt when user manually labels a transaction ("Always label STARBUCKS as Coffee/Snacks?")
-- P2: Budgets per label with progress bars + alerts
-- P2: Recurring transaction detection (subscriptions auto-flagged)
-- P2: Multi-account/household — invite partner with shared ledger
 - P3: Mobile receipt scanner (OCR → auto-create transaction)
 - P3: Refactor `backend/server.py` (split CSV import + transactions into separate modules)
+
+## Iteration 7 (2026-02) - Promote-to-rule + Budgets + Recurring detection
+- ✅ **Promote-to-rule** (1-click suggestion):
+  - When user manually changes a transaction's label in Ledger, a sonner toast appears with action "Save rule"
+  - Pattern extracted client-side: first significant lowercase word (≥4 chars, skipping numeric tokens and stop words like card/purchase/online)
+  - One click POSTs /api/rules with `{pattern, label}` so future imports auto-classify the merchant
+- ✅ **Budgets** (`/api/budgets`, new module `budgets.py`):
+  - Scope: label OR bucket
+  - Monthly calendar-period progress (recalculated on every GET)
+  - Fields: amount, alert_threshold (10-150%), spent, progress, remaining, over_budget, near_limit
+  - CRUD + duplicate prevention (409 on same scope+value)
+  - Frontend `/budgets` page: progress bars (green / amber / red), inline cap editing, AlertDialog delete, KPI summary
+- ✅ **Recurring detection** (`/api/recurring`, new module `recurring.py`):
+  - Statistical analysis: ≥3 occurrences spanning ≥60 days, mean inter-arrival in {weekly, biweekly, monthly, quarterly, yearly} bands, ≥80% of amounts within 25% of median
+  - Returns monthly_equivalent and total subscription burn rate
+  - Frontend `/recurring` page: KPI cards, cadence-color-coded table, 1-click "Rule" promote button
+- ✅ Sidebar nav adds Budgets + Recurring entries
+- ✅ Tests: 15/15 v7 backend pass; frontend 100% on tested flows
+
+## Backlog (post-iteration 7)
+- P2: Re-categorize background job (handles 1000+ transactions without HTTP timeout)
+- P2: Multi-account/household (invite partner with shared ledger)
+- P2: Alert deliveries (push/email) when budget threshold crossed
+- P3: Mobile receipt scanner (OCR → auto-create transaction)
+- P3: Refactor `backend/server.py` (split CSV import + transactions into separate modules)
+- P3: Multi-currency support
