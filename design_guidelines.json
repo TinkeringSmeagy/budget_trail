@@ -1,0 +1,65 @@
+{
+  "theme": "LIGHT",
+  "archetype": "4 (Swiss & High-Contrast)",
+  "typography": {
+    "heading_font": "Cabinet Grotesk",
+    "body_font": "IBM Plex Sans",
+    "mono_font": "IBM Plex Mono",
+    "rules": [
+      "Headings use tight letter spacing (tracking-tight)",
+      "Overlines/Labels must be Uppercase + Tiny + Wide Spacing (tracking-[0.2em])",
+      "Line height: tight for headers (leading-none), loose for body (leading-relaxed)",
+      "Financial figures must use tabular numerals or a monospace font (e.g., IBM Plex Mono) for vertical alignment",
+      "Maximum heading size is text-4xl sm:text-5xl for dashboard. text-2xl for widget headers."
+    ]
+  },
+  "colors": {
+    "background": "#FFFFFF",
+    "surface": "#F9FAFB",
+    "surface_hover": "#F3F4F6",
+    "border": "#E5E7EB",
+    "text_primary": "#111827",
+    "text_secondary": "#4B5563",
+    "primary": "#002fa7",
+    "primary_hover": "#002075",
+    "accent_success": "#059669",
+    "accent_warning": "#D97706",
+    "accent_danger": "#DC2626"
+  },
+  "layout": {
+    "grid": "Control Room Grid",
+    "spacing_scale": "p-2, p-4, p-6, p-8",
+    "card_style": "Flat solid surfaces. 1px subtle border, no heavy shadow unless hovered. Sharp or max 8px border-radius.",
+    "sidebar": "Fixed, solid background, high contrast active state."
+  },
+  "components": {
+    "table": {
+      "style": "Dense but readable row height. Clear spacing. Right-aligned numeric values. Subtle row striping or hover states. Status chips for categorized/uncategorized.",
+      "features": "Freeze first column (Transaction), frozen headers, inline category selection."
+    },
+    "buttons": {
+      "style": "Sharp edges, solid primary color, distinct hover state with darker tint. Use icons on the left with optical alignment."
+    },
+    "forms": {
+      "style": "Shadcn based. Never use native inputs."
+    },
+    "charts": {
+      "style": "Shadcn chart components (recharts). Use primary, success, warning colors for clear P&L visualization."
+    }
+  },
+  "media": {
+    "login_background": "https://static.prod-images.emergentagent.com/jobs/173114b5-6987-4fd5-9c2d-1983081ef943/images/a9144e94da845aa83ba8fd35247aa2c33fefae21e2d9c3fed0b1755c54e7553e.png",
+    "dummy_receipts": [
+      "https://images.unsplash.com/photo-1673874855449-e8620ddfa867?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2ODh8MHwxfHNlYXJjaHwyfHxzdG9yZSUyMHJlY2VpcHQlMjBwYXBlcnxlbnwwfHx8fDE3Nzg5NDQ2NzV8MA&ixlib=rb-4.1.0&q=85",
+      "https://images.unsplash.com/photo-1545941962-1b6654eb8072?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2ODh8MHwxfHNlYXJjaHwxfHxzdG9yZSUyMHJlY2VpcHQlMjBwYXBlcnxlbnwwfHx8fDE3Nzg5NDQ2NzV8MA&ixlib=rb-4.1.0&q=85"
+    ]
+  },
+  "instructions_to_main_agent": [
+    "Install and use @phosphor-icons/react for dense dashboard icons.",
+    "Use Shadcn UI components heavily customized to match the Swiss & High-Contrast theme (remove heavy shadows, use sharp 1px borders).",
+    "Ensure the Ledger View has an inline dropdown for category selection and an inline text input for comments.",
+    "Implement a receipt lightbox preview that opens on clicking the dummy receipt thumbnail.",
+    "For the dashboard cards, use the 'Control Room' grid strategy. Dense, high data correlation.",
+    "Include 'data-testid' on all interactive elements."
+  ]
+}
