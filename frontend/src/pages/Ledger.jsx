@@ -107,7 +107,7 @@ export default function Ledger() {
         action: "categorize",
         category,
       });
-      toast.success(`Recategorized ${data.updated} transactions`);
+      toast.success(`Recategorized ${data.matched ?? data.updated} transactions`);
       clearSelection();
       await load();
     } catch {

@@ -287,7 +287,12 @@ async def bulk_transactions(body: BulkAction, user=Depends(get_user)):
             {"id": {"$in": body.ids}, "user_id": user["user_id"]},
             {"$set": {"category": body.category}},
         )
-        return {"updated": res.modified_count, "action": "categorize", "category": body.category}
+        return {
+            "matched": res.matched_count,
+            "updated": res.modified_count,
+            "action": "categorize",
+            "category": body.category,
+        }
     if body.action == "delete":
         res = await db.transactions.delete_many(
             {"id": {"$in": body.ids}, "user_id": user["user_id"]}

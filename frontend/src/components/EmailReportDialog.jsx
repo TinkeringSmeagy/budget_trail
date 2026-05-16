@@ -108,7 +108,7 @@ export default function EmailReportDialog({ open, onOpenChange, userEmail, fromD
         <DialogHeader>
           <DialogTitle className="font-display tracking-tight">Email P&amp;L Report</DialogTitle>
           <DialogDescription>
-            Generates a PDF and emails it. The report covers the period currently selected on your dashboard.
+            Generates a PDF P&amp;L statement covering all your transactions and emails it to the recipients below.
           </DialogDescription>
         </DialogHeader>
 

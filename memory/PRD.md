@@ -84,3 +84,18 @@ Web app for treating household finances like a business: import bank/credit-card
 - Budgets per category with progress bars
 - 2FA for email/password accounts
 - Annual Pro plan ($90/yr — save 17%)
+
+## Iteration 3 (2026-02) - Bulk operations + Email reports (Resend)
+- ✅ Bulk re-categorize and bulk delete in Ledger:
+  - `POST /api/transactions/bulk` accepts `{ids, action: categorize|delete, category?}`
+  - Returns `{matched, updated}` (recategorize) so toast can show user-intended count
+  - Row checkboxes, "select all", bulk action bar with category dropdown + delete + clear
+- ✅ Email P&L Report via Resend (Pro-only):
+  - `POST /api/email/pl-report` — generates PDF, sends with attachment, logs to `email_log`
+  - Custom recipients (To + CC) with chip UI
+  - Saved Contacts (CRUD) — `/api/contacts` + dedicated `/contacts` page
+  - Quick-add saved contact as CC inside dialog
+  - Optional note appears in email body
+  - Reply-To set to sender's account email
+- ✅ 19/19 v3 tests pass (`test_smeagy_v3.py`)
+- ⚠️ Resend test-mode caveat: only verified account owner email can receive until a domain is verified at resend.com/domains; backend surfaces a clear 502 message and UI catches and surfaces it
