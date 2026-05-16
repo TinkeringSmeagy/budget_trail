@@ -430,7 +430,6 @@ async def request_extension(token: str, body: ExtensionRequestIn):
     share = await _db.shares.find_one({"token": token}, {"_id": 0})
     if not share:
         raise HTTPException(404, "Share link not found")
-    # Rate limit: cap pending requests so token leak can't be spammed
     pending = await _db.share_extensions.count_documents(
         {"share_id": share["id"], "status": "pending"}
     )
@@ -450,4 +449,20 @@ async def request_extension(token: str, body: ExtensionRequestIn):
         "created_at": now.isoformat(),
         "reviewed_at": None,
     })
+    # Notify owner via email (best-effort, never block)
+    try:
+        owner = await _db.users.find_one({"user_id": share["user_id"]}, {"_id": 0})
+        if owner and owner.get("email"):
+            from email_service import send_extension_request_notification
+            await send_extension_request_notification(
+                owner_email=owner["email"],
+                owner_name=owner.get("name"),
+                share_name=share.get("name", "shared dashboard"),
+                requester_name=body.requester_name,
+                requester_email=body.requester_email,
+                requested_days=body.requested_days,
+                justification=body.justification.strip(),
+            )
+    except Exception as e:
+        logger.warning(f"Extension notification email failed: {e}")
     return {"ok": True, "id": ext_id, "status": "pending"}

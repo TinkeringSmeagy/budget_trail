@@ -55,36 +55,112 @@ def _date_filter(from_: Optional[str], to: Optional[str]) -> dict:
 
 
 async def build_pl_pdf(user: dict, from_: Optional[str], to: Optional[str]) -> bytes:
-    """Generate P&L PDF bytes for a user (reusable by exports + email)."""
+    """Generate P&L PDF bytes for a user (reusable by exports + email).
+    If period spans 1+ full year, prepend a year-over-year summary cover page.
+    """
     q = {"user_id": user["user_id"], **_date_filter(from_, to)}
     rows = await _db.transactions.find(q, {"_id": 0}).to_list(length=100000)
 
     totals = {c: 0.0 for c in CATEGORIES}
+    yearly: dict[str, dict] = {}
     for d in rows:
         amt = abs(decrypt_float(d.get("amount_enc")) or 0.0)
         cat = d.get("category", "uncategorized")
         totals[cat if cat in totals else "uncategorized"] += amt
+        year = (d.get("date") or "")[:4]
+        if year:
+            y = yearly.setdefault(year, {c: 0.0 for c in CATEGORIES})
+            y[cat if cat in y else "uncategorized"] += amt
     net = totals["revenue"] - totals["fixed_cost"] - totals["discretionary"]
 
     buf = io.BytesIO()
     doc = SimpleDocTemplate(buf, pagesize=LETTER, topMargin=0.6 * inch, bottomMargin=0.6 * inch)
     styles = getSampleStyleSheet()
     h_style = ParagraphStyle("h", parent=styles["Title"], fontName="Helvetica-Bold", fontSize=22, spaceAfter=4)
+    cover_h = ParagraphStyle("ch", parent=styles["Title"], fontName="Helvetica-Bold", fontSize=28, spaceAfter=8)
     sub_style = ParagraphStyle("s", parent=styles["Normal"], fontName="Helvetica", fontSize=10, textColor=colors.grey, spaceAfter=18)
     label_style = ParagraphStyle("l", parent=styles["Normal"], fontName="Helvetica", fontSize=9, textColor=colors.grey, spaceAfter=2)
+    section_h = ParagraphStyle("sh", parent=styles["Heading2"], fontName="Helvetica-Bold", fontSize=14, spaceAfter=8, spaceBefore=12)
 
     period = f"{from_ or '—'}  to  {to or '—'}" if (from_ or to) else "All time"
 
+    def fmt(n):
+        return f"${n:,.2f}"
+
+    from reportlab.platypus import PageBreak
     story = []
+
+    # ---- Cover page (YoY summary) - only if 2+ years of data ----
+    if len(yearly) >= 2:
+        story.append(Paragraph("SMEAGY LEDGER", label_style))
+        story.append(Paragraph("Year-over-Year Summary", cover_h))
+        story.append(Paragraph(
+            f"Period: {period} &nbsp;&nbsp;·&nbsp;&nbsp; "
+            f"Generated {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')} &nbsp;&nbsp;·&nbsp;&nbsp; "
+            f"User: {user['email']}", sub_style))
+
+        years_sorted = sorted(yearly.keys())
+        yoy_rows = [["Line Item"] + years_sorted + ["YoY Δ"]]
+        for line_key, line_label in [
+            ("revenue", "Revenue"),
+            ("fixed_cost", "Fixed Costs"),
+            ("discretionary", "Discretionary"),
+            ("asset", "Asset Allocations"),
+        ]:
+            row = [line_label] + [fmt(yearly[y][line_key]) for y in years_sorted]
+            if len(years_sorted) >= 2:
+                first, last = yearly[years_sorted[0]][line_key], yearly[years_sorted[-1]][line_key]
+                if first > 0:
+                    delta_pct = (last - first) / first * 100
+                    row.append(f"{delta_pct:+.1f}%")
+                else:
+                    row.append("—")
+            else:
+                row.append("—")
+            yoy_rows.append(row)
+        # Net income row
+        net_row = ["Net Income"]
+        nets = []
+        for y in years_sorted:
+            n = yearly[y]["revenue"] - yearly[y]["fixed_cost"] - yearly[y]["discretionary"]
+            nets.append(n)
+            net_row.append(fmt(n))
+        if len(nets) >= 2 and nets[0] != 0:
+            net_row.append(f"{(nets[-1] - nets[0]) / abs(nets[0]) * 100:+.1f}%")
+        else:
+            net_row.append("—")
+        yoy_rows.append(net_row)
+
+        col_widths = [2.0 * inch] + [(5.5 / len(years_sorted)) * inch for _ in years_sorted] + [0.9 * inch]
+        yoy_tbl = Table(yoy_rows, colWidths=col_widths)
+        yoy_tbl.setStyle(TableStyle([
+            ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+            ("FONTSIZE", (0, 0), (-1, -1), 10),
+            ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#F3F4F6")),
+            ("TEXTCOLOR", (0, 0), (-1, 0), colors.HexColor("#4B5563")),
+            ("ALIGN", (1, 0), (-1, -1), "RIGHT"),
+            ("LINEBELOW", (0, 0), (-1, 0), 1, colors.HexColor("#111827")),
+            ("LINEABOVE", (0, -1), (-1, -1), 0.5, colors.HexColor("#9CA3AF")),
+            ("FONTNAME", (0, -1), (-1, -1), "Helvetica-Bold"),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 8),
+            ("TOPPADDING", (0, 0), (-1, -1), 8),
+            ("ROWBACKGROUNDS", (0, 1), (-1, -2), [colors.white, colors.HexColor("#F9FAFB")]),
+        ]))
+        story.append(yoy_tbl)
+        story.append(Spacer(1, 24))
+        story.append(Paragraph(
+            f"<b>Total Transactions:</b> {len(rows)} across {len(yearly)} year(s)",
+            styles["Normal"],
+        ))
+        story.append(PageBreak())
+
+    # ---- Main statement page ----
     story.append(Paragraph("SMEAGY LEDGER", label_style))
     story.append(Paragraph("Household P&amp;L Statement", h_style))
     story.append(Paragraph(
         f"Period: {period} &nbsp;&nbsp;·&nbsp;&nbsp; "
         f"Generated {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')} &nbsp;&nbsp;·&nbsp;&nbsp; "
         f"User: {user['email']}", sub_style))
-
-    def fmt(n):
-        return f"${n:,.2f}"
 
     table_data = [
         ["Line Item", "Amount", "Classification"],

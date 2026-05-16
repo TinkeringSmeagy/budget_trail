@@ -36,13 +36,21 @@ _MERCHANT_CLEAN_RE = re.compile(
     r"\b(card|x{2,}|crd|ref|auth|debit|credit|pos|pin|purchase|payment)\b.*",
     re.IGNORECASE,
 )
-_TRAILING_NUM_RE = re.compile(r"\s*\d{2,}\s*$")
+# Strip card-suffix-style numbers (4+ digits) at end. Preserve short brand
+# suffixes like "7-11", "76", "5 Guys", store numbers ≤ 3 digits.
+_TRAILING_LONG_NUM_RE = re.compile(r"\s+\d{4,}\s*$")
+# Strip ALL-CAPS multi-word location names at end (e.g., "NEWARK OH").
+_TRAILING_CITY_STATE_RE = re.compile(r"\s+[A-Z]{2,}(\s+[A-Z]{2,})+\s*$")
+_TRAILING_DATES_RE = re.compile(r"\s+\d{1,2}[/-]\d{1,2}([/-]\d{2,4})?\s*$")
 
 
 def _normalize_merchant(desc: str) -> str:
     s = desc.strip()
     s = _MERCHANT_CLEAN_RE.sub("", s)
-    s = _TRAILING_NUM_RE.sub("", s).strip(" -·,/")
+    s = _TRAILING_DATES_RE.sub("", s)
+    s = _TRAILING_LONG_NUM_RE.sub("", s)
+    s = _TRAILING_CITY_STATE_RE.sub("", s)
+    s = s.strip(" -·,/")
     # Title-case if mostly upper-case
     if s and s.upper() == s and len(s) > 4:
         s = s.title()

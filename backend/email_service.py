@@ -147,3 +147,78 @@ async def send_pdf_email(
     })
 
     return {"ok": True, "email_id": email_id, "to": to, "cc": cc or []}
+
+
+async def send_extension_request_notification(
+    *,
+    owner_email: str,
+    owner_name: Optional[str],
+    share_name: str,
+    requester_name: Optional[str],
+    requester_email: Optional[str],
+    requested_days: int,
+    justification: str,
+):
+    """Notify share owner that an accountant requested an extension."""
+    api_key = os.environ.get("RESEND_API_KEY")
+    sender = os.environ.get("SENDER_EMAIL", "onboarding@resend.dev")
+    if not api_key:
+        return
+    resend.api_key = api_key
+
+    requester_label = requester_name or requester_email or "Someone"
+    safe_just = (justification
+                 .replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+                 .replace("\n", "<br>"))
+
+    html = f"""
+    <table cellpadding="0" cellspacing="0" border="0" width="100%" style="background:#f9fafb;padding:32px 0;font-family:Arial,Helvetica,sans-serif">
+      <tr><td align="center">
+        <table cellpadding="0" cellspacing="0" border="0" width="560" style="background:#ffffff;border:1px solid #e5e7eb">
+          <tr><td style="padding:32px 32px 8px 32px;border-bottom:1px solid #e5e7eb">
+            <div style="font-size:11px;letter-spacing:0.2em;color:#6b7280;text-transform:uppercase">Smeagy Ledger</div>
+            <h1 style="font-size:22px;color:#111827;margin:8px 0 4px 0;letter-spacing:-0.02em">Extension request</h1>
+            <div style="font-size:13px;color:#4b5563">For your shared dashboard: <b>{share_name}</b></div>
+          </td></tr>
+          <tr><td style="padding:24px 32px;color:#374151;font-size:14px;line-height:1.6">
+            Hi {owner_name or 'there'},<br><br>
+            <b>{requester_label}</b>{f' (&lt;{requester_email}&gt;)' if requester_email and requester_name else ''}
+            is requesting an additional <b>{requested_days} days</b> of access.
+            <br><br>
+            <div style="background:#f9fafb;border-left:3px solid #002fa7;padding:12px 16px;font-style:italic;color:#374151">
+              "{safe_just}"
+            </div>
+            <br>
+            Open Smeagy Ledger → <b>Sharing</b> to approve or reject this request.
+          </td></tr>
+          <tr><td style="padding:16px 32px 24px 32px;font-size:11px;color:#9ca3af;border-top:1px solid #e5e7eb">
+            You're receiving this because someone with your shared link requested an extension. Revoke the link anytime in Sharing.
+          </td></tr>
+        </table>
+      </td></tr>
+    </table>
+    """
+
+    params = {
+        "from": sender,
+        "to": [owner_email],
+        "subject": f"Extension request for {share_name}",
+        "html": html,
+    }
+    if requester_email:
+        params["reply_to"] = requester_email
+
+    try:
+        result = await asyncio.to_thread(resend.Emails.send, params)
+        email_id = result.get("id") if isinstance(result, dict) else None
+        await _db.email_log.insert_one({
+            "user_id": None,  # share-level notification
+            "email_id": email_id,
+            "to": [owner_email],
+            "cc": [],
+            "subject": f"Extension request for {share_name}",
+            "kind": "extension_request",
+            "sent_at": datetime.now(timezone.utc).isoformat(),
+        })
+    except Exception as e:
+        logger.warning(f"Extension notification failed: {e}")
