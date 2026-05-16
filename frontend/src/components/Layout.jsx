@@ -1,6 +1,6 @@
 import { useNavigate, useLocation, NavLink, Outlet } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
-import { ChartLineUp, Receipt, UploadSimple, SignOut, Vault, Funnel, Crown } from "@phosphor-icons/react";
+import { ChartLineUp, Receipt, UploadSimple, SignOut, Vault, Funnel, Crown, AddressBook } from "@phosphor-icons/react";
 
 export default function Layout() {
   const { user, logout } = useAuth();
@@ -36,6 +36,9 @@ export default function Layout() {
           </NavLink>
           <NavLink to="/rules" className={({isActive}) => `nav-item ${isActive ? "active" : ""}`} data-testid="nav-rules">
             <Funnel size={16} weight="bold" /> Rules
+          </NavLink>
+          <NavLink to="/contacts" className={({isActive}) => `nav-item ${isActive ? "active" : ""}`} data-testid="nav-contacts">
+            <AddressBook size={16} weight="bold" /> Contacts
           </NavLink>
           <NavLink to="/billing" className={({isActive}) => `nav-item ${isActive ? "active" : ""}`} data-testid="nav-billing">
             <Crown size={16} weight="bold" /> Billing

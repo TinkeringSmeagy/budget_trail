@@ -2,17 +2,20 @@ import { useEffect, useState, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import api, { API } from "@/lib/api";
 import { CategoryChip } from "@/components/CategoryChip";
+import { useAuth } from "@/context/AuthContext";
+import EmailReportDialog from "@/components/EmailReportDialog";
 import {
   Select, SelectTrigger, SelectValue, SelectContent, SelectItem
 } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
-  DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem,
+  DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
 import { toast } from "sonner";
-import { Paperclip, MagnifyingGlass, Trash, X, DownloadSimple, Lock, Crown } from "@phosphor-icons/react";
+import { Paperclip, MagnifyingGlass, Trash, X, DownloadSimple, Lock, Crown, EnvelopeSimple } from "@phosphor-icons/react";
 
 const CATS = ["revenue", "fixed_cost", "discretionary", "asset", "uncategorized"];
 
@@ -21,12 +24,15 @@ const fmt = (n) =>
 
 export default function Ledger() {
   const navigate = useNavigate();
+  const { user } = useAuth();
   const [rows, setRows] = useState([]);
   const [filterCat, setFilterCat] = useState("all");
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [previewUrl, setPreviewUrl] = useState(null);
   const [isPro, setIsPro] = useState(false);
+  const [selectedIds, setSelectedIds] = useState(new Set());
+  const [emailOpen, setEmailOpen] = useState(false);
   const fileInputs = useRef({});
 
   useEffect(() => {
@@ -78,6 +84,51 @@ export default function Ledger() {
   };
 
   useEffect(() => { load(); /* eslint-disable-next-line */ }, [filterCat]);
+
+  // Bulk operations
+  const toggleRow = (id) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  };
+  const toggleAll = () => {
+    if (selectedIds.size === rows.length) setSelectedIds(new Set());
+    else setSelectedIds(new Set(rows.map((r) => r.id)));
+  };
+  const clearSelection = () => setSelectedIds(new Set());
+
+  const bulkCategorize = async (category) => {
+    if (selectedIds.size === 0) return;
+    try {
+      const { data } = await api.post("/transactions/bulk", {
+        ids: Array.from(selectedIds),
+        action: "categorize",
+        category,
+      });
+      toast.success(`Recategorized ${data.updated} transactions`);
+      clearSelection();
+      await load();
+    } catch {
+      toast.error("Bulk update failed");
+    }
+  };
+  const bulkDelete = async () => {
+    if (selectedIds.size === 0) return;
+    if (!window.confirm(`Delete ${selectedIds.size} transaction${selectedIds.size > 1 ? "s" : ""}?`)) return;
+    try {
+      const { data } = await api.post("/transactions/bulk", {
+        ids: Array.from(selectedIds),
+        action: "delete",
+      });
+      toast.success(`Deleted ${data.deleted} transactions`);
+      clearSelection();
+      await load();
+    } catch {
+      toast.error("Bulk delete failed");
+    }
+  };
 
   const updateRow = async (id, patch) => {
     try {
@@ -139,9 +190,48 @@ export default function Ledger() {
             <DropdownMenuItem onClick={() => doExport("pdf")} data-testid="export-pdf">
               <DownloadSimple size={14} className="mr-2" /> P&amp;L Statement PDF {!isPro && <Crown size={12} className="ml-auto text-[var(--primary)]" />}
             </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              onClick={() => {
+                if (!isPro) { toast.info("Email reports is a Pro feature"); navigate("/billing"); return; }
+                setEmailOpen(true);
+              }}
+              data-testid="email-pdf"
+            >
+              <EnvelopeSimple size={14} className="mr-2" /> Email P&amp;L Report {!isPro && <Crown size={12} className="ml-auto text-[var(--primary)]" />}
+            </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
+
+      {/* Bulk action bar */}
+      {selectedIds.size > 0 && (
+        <div className="border border-[var(--primary)] bg-[#eef2ff] px-4 py-2 mb-3 flex items-center gap-3" data-testid="bulk-action-bar">
+          <span className="text-sm font-medium" data-testid="bulk-count">
+            {selectedIds.size} selected
+          </span>
+          <span className="text-xs text-[var(--text-secondary)]">·</span>
+          <Select onValueChange={bulkCategorize}>
+            <SelectTrigger className="rounded-none h-8 w-48 bg-white" data-testid="bulk-category">
+              <SelectValue placeholder="Set category…" />
+            </SelectTrigger>
+            <SelectContent>
+              {CATS.map((c) => <SelectItem key={c} value={c}>{c.replace("_", " ")}</SelectItem>)}
+            </SelectContent>
+          </Select>
+          <Button
+            variant="outline"
+            className="rounded-none h-8 border-[var(--danger)] text-[var(--danger)] hover:bg-red-50"
+            onClick={bulkDelete}
+            data-testid="bulk-delete"
+          >
+            <Trash size={14} className="mr-1" /> Delete
+          </Button>
+          <button onClick={clearSelection} className="ml-auto text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)]" data-testid="bulk-clear">
+            Clear selection
+          </button>
+        </div>
+      )}
 
       {/* Filters */}
       <div className="flex flex-wrap items-center gap-3 mb-4">
@@ -174,6 +264,13 @@ export default function Ledger() {
         <table className="w-full ledger-table">
           <thead>
             <tr>
+              <th className="w-10">
+                <Checkbox
+                  checked={rows.length > 0 && selectedIds.size === rows.length}
+                  onCheckedChange={toggleAll}
+                  data-testid="select-all"
+                />
+              </th>
               <th className="text-left w-28">Date</th>
               <th className="text-left">Description</th>
               <th className="text-right w-32">Amount</th>
@@ -185,15 +282,22 @@ export default function Ledger() {
           </thead>
           <tbody>
             {loading && (
-              <tr><td colSpan={7} className="text-center py-8 text-[var(--text-secondary)]">Loading…</td></tr>
+              <tr><td colSpan={8} className="text-center py-8 text-[var(--text-secondary)]">Loading…</td></tr>
             )}
             {!loading && rows.length === 0 && (
-              <tr><td colSpan={7} className="text-center py-12 text-[var(--text-secondary)]">
+              <tr><td colSpan={8} className="text-center py-12 text-[var(--text-secondary)]">
                 No transactions. Import a CSV to get started.
               </td></tr>
             )}
             {rows.map((r) => (
-              <tr key={r.id} data-testid={`txn-row-${r.id}`}>
+              <tr key={r.id} data-testid={`txn-row-${r.id}`} className={selectedIds.has(r.id) ? "bg-[var(--surface-hover)]" : ""}>
+                <td>
+                  <Checkbox
+                    checked={selectedIds.has(r.id)}
+                    onCheckedChange={() => toggleRow(r.id)}
+                    data-testid={`row-checkbox-${r.id}`}
+                  />
+                </td>
                 <td className="font-mono-num text-[var(--text-secondary)]">{r.date}</td>
                 <td>{r.description}</td>
                 <td className={`text-right font-mono-num ${r.amount >= 0 ? "num-positive" : "num-negative"}`}>
@@ -273,6 +377,12 @@ export default function Ledger() {
           )}
         </DialogContent>
       </Dialog>
+      {/* Email Report Dialog */}
+      <EmailReportDialog
+        open={emailOpen}
+        onOpenChange={setEmailOpen}
+        userEmail={user?.email}
+      />
     </div>
   );
 }

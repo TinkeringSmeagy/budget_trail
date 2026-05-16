@@ -34,6 +34,8 @@ import auth as auth_module
 import subscription as subscription_module
 import exports as exports_module
 import rules as rules_module
+import contacts as contacts_module
+import email_service as email_module
 from encryption import encrypt_str, decrypt_str, encrypt_float, decrypt_float
 from storage import init_storage, put_object, get_object, APP_NAME
 from categorize import suggest_category, CATEGORIES
@@ -52,6 +54,8 @@ auth_module.attach_db(db)
 subscription_module.attach_db(db)
 exports_module.attach_db(db)
 rules_module.attach_db(db)
+contacts_module.attach_db(db)
+email_module.attach_db(db)
 
 app = FastAPI(title="Smeagy Ledger")
 api = APIRouter(prefix="/api")
@@ -265,6 +269,33 @@ async def clear_all(user=Depends(get_user)):
     return {"deleted": res.deleted_count}
 
 
+# -------- Bulk operations --------
+class BulkAction(BaseModel):
+    ids: List[str]
+    action: str  # "categorize" | "delete"
+    category: Optional[str] = None
+
+
+@api.post("/transactions/bulk")
+async def bulk_transactions(body: BulkAction, user=Depends(get_user)):
+    if not body.ids:
+        raise HTTPException(400, "No ids provided")
+    if body.action == "categorize":
+        if body.category not in CATEGORIES:
+            raise HTTPException(400, "Invalid category")
+        res = await db.transactions.update_many(
+            {"id": {"$in": body.ids}, "user_id": user["user_id"]},
+            {"$set": {"category": body.category}},
+        )
+        return {"updated": res.modified_count, "action": "categorize", "category": body.category}
+    if body.action == "delete":
+        res = await db.transactions.delete_many(
+            {"id": {"$in": body.ids}, "user_id": user["user_id"]}
+        )
+        return {"deleted": res.deleted_count, "action": "delete"}
+    raise HTTPException(400, "Unknown action")
+
+
 # -------- Receipts --------
 ALLOWED_MIME = {"image/jpeg", "image/png", "image/webp", "image/gif", "application/pdf"}
 
@@ -412,6 +443,8 @@ app.include_router(auth_module.router)
 app.include_router(subscription_module.router)
 app.include_router(exports_module.router)
 app.include_router(rules_module.router)
+app.include_router(contacts_module.router)
+app.include_router(email_module.router)
 app.include_router(api)
 
 app.add_middleware(
@@ -439,6 +472,8 @@ async def startup():
     await db.category_rules.create_index([("user_id", 1), ("priority", 1)])
     await db.payment_transactions.create_index("session_id", unique=True)
     await db.subscriptions.create_index("user_id", unique=True)
+    await db.contacts.create_index([("user_id", 1), ("email", 1)], unique=True)
+    await db.email_log.create_index([("user_id", 1), ("sent_at", -1)])
 
 
 @app.on_event("shutdown")

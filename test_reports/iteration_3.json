@@ -1,0 +1,44 @@
+{
+  "summary": "Iteration 3 testing of Smeagy Ledger - 2 new feature areas (Bulk transactions + Email P&L Report via Resend with Contacts). Backend pytest: 19/19 passed (test_smeagy_v3.py). Frontend e2e flows for Ledger bulk selection/categorize/delete, Contacts page (add/list), Email P&L dialog (open/prefill/add chip/saved-contacts-as-CC) all verified end-to-end. Resend really delivered a PDF to the verified address nicesmeagol@gmail.com and the email_log entry was persisted. Non-verified recipient correctly returned 502 with Resend test-mode detail.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/transactions/bulk action=categorize", "issue": "Returns `modified_count` (rows actually changed) instead of `matched_count` (rows touched by user). If user bulk-categorizes 5 rows and 2 already had the target category, response says updated=3 even though the user intended 5. Consider returning both, or use matched_count for a friendlier UX message."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "EmailReportDialog", "issues": ["The dialog body always says 'covers the period currently selected on your dashboard' but no period (fromDate/toDate) is actually passed in from the Ledger page (Ledger.jsx mounts EmailReportDialog without fromDate/toDate props), so the email always sends all-time. Either thread the dashboard period into the dialog, or update the helper copy to read 'all transactions' for now."]}
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_smeagy_v3.py",
+    "/app/test_reports/pytest/pytest_results_v3.xml"
+  ],
+  "action_items": [
+    "Optional UX: have the bulk-categorize endpoint return matched_count (or both modified_count and matched_count) so the Ledger toast reflects the user's intent.",
+    "Pass the dashboard period (from/to) into <EmailReportDialog /> from Ledger.jsx, OR remove the 'covers the period currently selected on your dashboard' line from the dialog description since the period is currently always null/all-time.",
+    "Iteration 2 carryover (still unresolved): wrap emergentintegrations.payments.stripe.checkout.get_checkout_status in try/except CheckoutError in subscription.py to avoid 500 on Billing polling. Not part of iter3 scope."
+  ],
+  "critical_code_review_comments": [
+    "server.py bulk endpoint: response uses modified_count which silently undercounts when items are already in target category. Either expose both counts or use matched_count.",
+    "contacts.py: idempotent POST returns the existing record without updating its `name`. If a user re-adds an email with a different display name (e.g. typo fix), the original name persists. Consider upserting name on duplicate.",
+    "email_service.py reads SENDER_EMAIL each request from env but logs nothing useful; consider including from/to/subject in the logger.info for traceability before the Resend call.",
+    "email_service.py: `EmailPLRequest.to: List[EmailStr]` allows empty list at validation time; the manual `if not body.to: raise 400` is a good safety, but consider Field(..., min_length=1) so OpenAPI schema also reflects the constraint.",
+    "EmailReportDialog.jsx: uses `if (err.response?.status === 502 && detail.includes('verify a domain'))` which is brittle string-matching on Resend's English wording. Use a structured error code from backend (e.g. include {error_code: 'resend_test_mode'} in the 502 body).",
+    "Ledger.jsx: the EmailReportDialog mount doesn't pass fromDate/toDate, so the dialog's period description is misleading (see design_issues).",
+    "Contacts page lacks a data-testid on the email input (works via input[type=email] but explicit testid would harden future tests)."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_smeagy_v3.py"
+  ],
+  "success_rate": {"backend": "100% (19/19)", "frontend": "100% on tested flows (bulk select-all, bulk categorize, bulk delete bar, Contacts CRUD, Email dialog open + chip + CC from saved contact + send-button-state)"},
+  "test_credentials": "demo@example.com / demo1234 (user_id=user_dd4991ae1ae8); Pro subscription re-asserted via direct mongo upsert in db.subscriptions (expires 2099-01-01). Resend test-mode verified recipient: nicesmeagol@gmail.com.",
+  "seed_data_creation": "Demo user's transactions are reset+re-imported by the demo_with_txns fixture in test_smeagy_v3.py (6 rows from the standard CSV). Each test run also registers fresh TEST_v3_* users for isolation testing of Contacts and Bulk cross-user. Contacts page already had a 'My Accountant <accountant@example.com>' entry from a prior session plus 'E2E Accountant <test_e2e_accountant@example.com>' added by the playwright run.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "test_smeagy_v3.py is the iter3 regression suite (19 tests, all passing). It depends on REACT_APP_BACKEND_URL and MONGO_URL/DB_NAME envs being exported (run with `export $(grep -v '^#' frontend/.env | xargs) && export $(grep -v '^#' backend/.env | xargs) && pytest ...`). The Resend-success test really sends an email to nicesmeagol@gmail.com each run — consider gating it with an env flag for CI cost control. The bulk_categorize test was tightened to pick only non-asset items so it remains deterministic against modified_count.",
+  "rca of the issue": "No blocking bugs. Two minor UX items: (1) bulk endpoint returns modified_count not matched_count, so toast may undercount when some rows already share the target category; reproduce: select 3 txns where one is already category X and bulk-set to X → toast says '2 recategorized'. Mitigation: return matched_count or both counts. (2) EmailReportDialog mounted without from/to props in Ledger.jsx, so the 'period currently selected on your dashboard' copy is incorrect — the email always covers all-time. Reproduce: open dialog from Ledger and check the network request payload to /api/email/pl-report — from_ and to_date are null. Mitigation: thread dashboard period through to the dialog, or change the helper copy."
+}
