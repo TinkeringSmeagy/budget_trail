@@ -2,12 +2,13 @@ import { useNavigate, useLocation, NavLink, Outlet } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
 import {
   ChartLineUp, Receipt, UploadSimple, SignOut, Vault, Funnel, Crown,
-  AddressBook, CalendarBlank, List, X, ChartPie, ShareNetwork, Gear, Tag, Target, Repeat,
+  AddressBook, CalendarBlank, List, X, ChartPie, ShareNetwork, Gear, Tag, Target, Repeat, Lightbulb,
 } from "@phosphor-icons/react";
 import { useState, useEffect } from "react";
 
 const NAV = [
   { to: "/dashboard", label: "Dashboard", icon: ChartLineUp, testid: "nav-dashboard" },
+  { to: "/insights",  label: "Insights",  icon: Lightbulb,   testid: "nav-insights" },
   { to: "/ledger",    label: "Ledger",    icon: Receipt,     testid: "nav-ledger" },
   { to: "/spending",  label: "Spending",  icon: ChartPie,    testid: "nav-spending" },
   { to: "/budgets",   label: "Budgets",   icon: Target,      testid: "nav-budgets" },

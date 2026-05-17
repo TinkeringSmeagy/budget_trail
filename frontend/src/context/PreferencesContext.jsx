@@ -18,6 +18,7 @@ const DEFAULTS = {
   reduced_motion: false,
   underline_links: false,
   budget_alert_emails: true,
+  digest_frequency: "weekly",
 };
 
 function applyPreferences(prefs) {

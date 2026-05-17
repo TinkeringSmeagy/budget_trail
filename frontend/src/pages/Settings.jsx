@@ -141,6 +141,23 @@ export default function Settings() {
           onChange={(v) => update("budget_alert_emails", v)}
           testid="toggle-budget-alerts"
         />
+        <div className="mt-4">
+          <Label className="overline mb-1 block">Insights digest emails</Label>
+          <Select
+            value={prefs.digest_frequency || "weekly"}
+            onValueChange={(v) => update("digest_frequency", v)}
+          >
+            <SelectTrigger className="w-56 rounded-md" data-testid="digest-frequency"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="off">Off</SelectItem>
+              <SelectItem value="weekly">Weekly · every Monday</SelectItem>
+              <SelectItem value="monthly">Monthly · 1st of month</SelectItem>
+            </SelectContent>
+          </Select>
+          <p className="text-xs text-[var(--text-secondary)] mt-1">
+            A friendly digest covering top spending, anomalies, and a financial-literacy tip.
+          </p>
+        </div>
       </section>
 
       {/* Accessibility */}

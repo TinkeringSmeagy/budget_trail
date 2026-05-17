@@ -269,6 +269,17 @@ def start_scheduler():
         budgets_module.scan_and_alert_all_budgets,
         "cron", hour=8, minute=0, id="budget_alerts",
     )
+    # Weekly insights digest — Monday 09:00 UTC
+    import insights as insights_module
+    _scheduler.add_job(
+        insights_module.scheduled_weekly_digest,
+        "cron", day_of_week="mon", hour=9, minute=0, id="weekly_digest",
+    )
+    # Monthly insights digest — 1st of month 09:30 UTC
+    _scheduler.add_job(
+        insights_module.scheduled_monthly_digest,
+        "cron", day=1, hour=9, minute=30, id="monthly_digest",
+    )
     _scheduler.start()
-    logger.info("Reports scheduler started (daily 06:00 UTC + budget alerts 08:00 UTC).")
+    logger.info("Reports scheduler started (daily 06:00 UTC + budget alerts 08:00 UTC + weekly/monthly digest).")
     return _scheduler

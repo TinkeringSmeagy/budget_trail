@@ -20,6 +20,7 @@ FONTS = {"default", "dyslexic"}
 PALETTES = {"default", "colorblind"}  # deuteranopia/protanopia-safe
 TEXT_SIZES = {"small", "normal", "large", "xlarge"}
 LEDGER_DENSITIES = {"compact", "comfortable", "relaxed"}
+DIGEST_FREQUENCIES = {"off", "weekly", "monthly"}
 
 
 class PrefsIn(BaseModel):
@@ -32,6 +33,7 @@ class PrefsIn(BaseModel):
     reduced_motion: Optional[bool] = None
     underline_links: Optional[bool] = None
     budget_alert_emails: Optional[bool] = None
+    digest_frequency: Optional[str] = None
     name: Optional[str] = None  # profile name update
 
 
@@ -45,6 +47,7 @@ DEFAULTS = {
     "reduced_motion": False,
     "underline_links": False,
     "budget_alert_emails": True,
+    "digest_frequency": "weekly",
 }
 
 
@@ -107,6 +110,10 @@ async def update_prefs(body: PrefsIn, request: Request):
         prefs_update["underline_links"] = bool(body.underline_links)
     if body.budget_alert_emails is not None:
         prefs_update["budget_alert_emails"] = bool(body.budget_alert_emails)
+    if body.digest_frequency is not None:
+        if body.digest_frequency not in DIGEST_FREQUENCIES:
+            raise HTTPException(400, f"digest_frequency must be one of {DIGEST_FREQUENCIES}")
+        prefs_update["digest_frequency"] = body.digest_frequency
 
     if body.name is not None:
         name = body.name.strip()[:80]  # cap length

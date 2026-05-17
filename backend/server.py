@@ -45,6 +45,7 @@ import labels as labels_module
 import budgets as budgets_module
 import recurring as recurring_module
 import jobs as jobs_module
+import insights as insights_module
 from encryption import encrypt_str, decrypt_str, encrypt_float, decrypt_float
 from storage import init_storage, put_object, get_object, APP_NAME
 from categorize import CATEGORIES
@@ -135,6 +136,7 @@ labels_module.attach_db(db)
 budgets_module.attach_db(db)
 recurring_module.attach_db(db)
 jobs_module.attach_db(db)
+insights_module.attach_db(db)
 
 app = FastAPI(title="Smeagy Ledger")
 api = APIRouter(prefix="/api")
@@ -678,6 +680,7 @@ app.include_router(labels_module.router)
 app.include_router(budgets_module.router)
 app.include_router(recurring_module.router)
 app.include_router(jobs_module.router)
+app.include_router(insights_module.router)
 app.include_router(api)
 
 app.add_middleware(

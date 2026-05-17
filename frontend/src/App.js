@@ -20,6 +20,7 @@ import Billing from "@/pages/Billing";
 import Labels from "@/pages/Labels";
 import Budgets from "@/pages/Budgets";
 import Recurring from "@/pages/Recurring";
+import Insights from "@/pages/Insights";
 import Layout from "@/components/Layout";
 
 function ProtectedRoute({ children }) {
@@ -50,6 +51,7 @@ function AppRouter() {
         <Route path="/labels" element={<Labels />} />
         <Route path="/budgets" element={<Budgets />} />
         <Route path="/recurring" element={<Recurring />} />
+        <Route path="/insights" element={<Insights />} />
         <Route path="/rules" element={<Rules />} />
         <Route path="/contacts" element={<Contacts />} />
         <Route path="/reports" element={<Reports />} />
