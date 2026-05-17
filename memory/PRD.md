@@ -218,10 +218,21 @@ Web app for treating household finances like a business: import bank/credit-card
 - ✅ Tests: backend 15/15 regression pass; frontend 100% post-fix (theme/contrast/cards/mobile/regression all verified).
 
 ## Backlog (post-iteration 8)
-- P2: Re-categorize background job (handles 1000+ transactions without HTTP timeout)
-- P2: Multi-account/household (invite partner with shared ledger)
-- P2: Alert deliveries (push/email) when budget threshold crossed
 - P3: Mobile receipt scanner (OCR → auto-create transaction)
 - P3: Refactor `backend/server.py` (split CSV import + transactions into separate modules)
 - P3: Multi-currency support
 - P3: Onboarding tour for first-time users
+
+## Iteration 9 (2026-02) - Density toggle + Async recategorize + Budget alerts
+- ✅ **Ledger row density** — Settings → Appearance now has Compact / Comfortable (default) / Relaxed buttons. Persists via `preferences.ledger_density` and applies to `<html data-ledger-density>`; CSS adjusts `.ledger-table td` padding accordingly. Power users get spreadsheet density; casual users get breathable rows.
+- ✅ **Background recategorize job** — new `jobs.py` module with `background_jobs` collection. POST `/api/transactions/recategorize` returns `{async:false, updated, scanned}` inline when ≤500 txns; returns `{async:true, job_id, total}` and dispatches an `asyncio.create_task` background worker when >500. Worker uses pymongo `UpdateOne` bulk batches of 200, reports progress every 100 txns. `GET /api/jobs/{id}` returns full state for polling; Rules + Labels "Re-apply" buttons poll every 1.5s and surface progress (`X/Y (Z%)`) on the button label.
+- ✅ **Budget threshold alert emails** — `send_budget_alert()` in `email_service.py` sends an HTML email with progress bar via Resend whenever a budget hits its alert threshold (default 80%) or goes over. Idempotency: each `(budget, period:state)` is alerted at most once, tracked in `budget.alerts_sent`. New daily APScheduler job at 08:00 UTC (`budgets_module.scan_and_alert_all_budgets`) scans every budget across the platform. Manual POST `/api/budgets/scan-alerts` lets users force-trigger their own scan. User can opt out via Settings → Notifications → Budget alert emails switch (`preferences.budget_alert_emails`, default ON).
+- ✅ Tests: 17/17 backend pass (test_smeagy_v8.py). One frontend HTML bug from review (missing `</section>` in Settings) fixed.
+
+## Backlog (post-iteration 9)
+- P3: Mobile receipt scanner (OCR → auto-create transaction)
+- P3: Refactor `backend/server.py` (split CSV import + transactions into separate modules)
+- P3: Multi-currency support
+- P3: Onboarding tour for first-time users
+- P3: Push notifications for budget alerts (currently email-only)
+- P3: Admin endpoint to clear budget.alerts_sent for QA testing

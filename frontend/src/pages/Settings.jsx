@@ -141,6 +141,7 @@ export default function Settings() {
           onChange={(v) => update("budget_alert_emails", v)}
           testid="toggle-budget-alerts"
         />
+      </section>
 
       {/* Accessibility */}
       <section className="modern-card p-5 mb-6" aria-labelledby="a11y-h">
