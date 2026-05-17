@@ -263,6 +263,12 @@ def start_scheduler():
     _scheduler = AsyncIOScheduler(timezone="UTC")
     # Daily check at 06:00 UTC
     _scheduler.add_job(_daily_runner, "cron", hour=6, minute=0, id="daily_reports")
+    # Daily budget alert scan at 08:00 UTC
+    import budgets as budgets_module
+    _scheduler.add_job(
+        budgets_module.scan_and_alert_all_budgets,
+        "cron", hour=8, minute=0, id="budget_alerts",
+    )
     _scheduler.start()
-    logger.info("Reports scheduler started (daily 06:00 UTC).")
+    logger.info("Reports scheduler started (daily 06:00 UTC + budget alerts 08:00 UTC).")
     return _scheduler

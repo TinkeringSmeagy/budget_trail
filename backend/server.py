@@ -44,6 +44,7 @@ import preferences as preferences_module
 import labels as labels_module
 import budgets as budgets_module
 import recurring as recurring_module
+import jobs as jobs_module
 from encryption import encrypt_str, decrypt_str, encrypt_float, decrypt_float
 from storage import init_storage, put_object, get_object, APP_NAME
 from categorize import CATEGORIES
@@ -133,6 +134,7 @@ preferences_module.attach_db(db)
 labels_module.attach_db(db)
 budgets_module.attach_db(db)
 recurring_module.attach_db(db)
+jobs_module.attach_db(db)
 
 app = FastAPI(title="Smeagy Ledger")
 api = APIRouter(prefix="/api")
@@ -337,16 +339,24 @@ async def csv_import(
     }
 
 
-# Re-apply user rules + label suggestions to existing transactions
+# Re-apply user rules + label suggestions to existing transactions.
+# If the user has more than `jobs_module.ASYNC_THRESHOLD` transactions, returns
+# a job_id immediately and processes in the background. Otherwise runs inline.
 @api.post("/transactions/recategorize")
 async def recategorize_all(user=Depends(get_user)):
+    total = await db.transactions.count_documents({"user_id": user["user_id"]})
+    if total > jobs_module.ASYNC_THRESHOLD:
+        job_id = await jobs_module.create_job(user["user_id"], "recategorize", total=total)
+        jobs_module.schedule(jobs_module.run_recategorize_job(user["user_id"], job_id))
+        return {"async": True, "job_id": job_id, "total": total}
+
+    # Inline (small dataset)
     user_rules = await rules_module.fetch_user_rules(user["user_id"])
     await labels_module.ensure_seeded(user["user_id"])
     user_labels = await db.user_labels.find(
         {"user_id": user["user_id"]}, {"_id": 0}
     ).to_list(length=500)
-    cursor = db.transactions.find({"user_id": user["user_id"]}, {"_id": 0})
-    rows = await cursor.to_list(length=100000)
+    rows = await db.transactions.find({"user_id": user["user_id"]}, {"_id": 0}).to_list(length=100000)
     updated = 0
     for d in rows:
         desc = decrypt_str(d.get("description_enc")) or ""
@@ -376,7 +386,7 @@ async def recategorize_all(user=Depends(get_user)):
             )
             if "category" in patch or "label" in patch:
                 updated += 1
-    return {"updated": updated, "scanned": len(rows)}
+    return {"async": False, "updated": updated, "scanned": len(rows)}
 
 
 # -------- Transactions --------
@@ -667,6 +677,7 @@ app.include_router(preferences_module.router)
 app.include_router(labels_module.router)
 app.include_router(budgets_module.router)
 app.include_router(recurring_module.router)
+app.include_router(jobs_module.router)
 app.include_router(api)
 
 app.add_middleware(

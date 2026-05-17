@@ -222,3 +222,85 @@ async def send_extension_request_notification(
         })
     except Exception as e:
         logger.warning(f"Extension notification failed: {e}")
+
+
+async def send_budget_alert(
+    *,
+    user_email: str,
+    user_name: Optional[str],
+    scope_label: str,
+    scope_type: str,  # 'label' or 'bucket'
+    amount: float,
+    spent: float,
+    progress: float,  # 0..1+
+    period_label: str,  # YYYY-MM
+    over_budget: bool,
+    user_id: Optional[str] = None,
+):
+    """Notify a user when one of their budgets crosses its alert threshold."""
+    api_key = os.environ.get("RESEND_API_KEY")
+    sender = os.environ.get("SENDER_EMAIL", "onboarding@resend.dev")
+    if not api_key:
+        return
+    resend.api_key = api_key
+
+    pct = round(progress * 100)
+    headline = "Over budget" if over_budget else "Approaching cap"
+    accent = "#dc2626" if over_budget else "#f59e0b"
+    fmt_amt = f"${amount:,.0f}"
+    fmt_spent = f"${spent:,.2f}"
+    diff = spent - amount
+    delta_line = (
+        f"You're <b style='color:#dc2626'>${diff:,.2f} over</b>." if over_budget
+        else f"<b style='color:#f59e0b'>${(amount - spent):,.2f} remaining</b> this period."
+    )
+
+    html = f"""
+    <table cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"100%\" style=\"background:#f9fafb;padding:32px 0;font-family:Arial,Helvetica,sans-serif\">
+      <tr><td align=\"center\">
+        <table cellpadding=\"0\" cellspacing=\"0\" border=\"0\" width=\"560\" style=\"background:#ffffff;border:1px solid #e5e7eb;border-radius:8px;overflow:hidden\">
+          <tr><td style=\"padding:24px 32px 12px 32px;border-bottom:1px solid #e5e7eb\">
+            <div style=\"font-size:11px;letter-spacing:0.2em;color:#6b7280;text-transform:uppercase\">Smeagy Ledger · Budget alert</div>
+            <h1 style=\"font-size:22px;color:#111827;margin:8px 0 4px 0;letter-spacing:-0.02em\">{headline}</h1>
+            <div style=\"font-size:13px;color:#4b5563\">{scope_type.title()}: <b>{scope_label}</b> · {period_label}</div>
+          </td></tr>
+          <tr><td style=\"padding:24px 32px;color:#374151;font-size:14px;line-height:1.6\">
+            Hi {user_name or 'there'},<br><br>
+            Your <b>{scope_label}</b> budget is at <b style=\"color:{accent}\">{pct}%</b>
+            ({fmt_spent} of {fmt_amt}). {delta_line}
+            <br><br>
+            <div style=\"background:#f3f4f6;height:14px;border-radius:7px;overflow:hidden\">
+              <div style=\"background:{accent};height:14px;width:{min(pct,100)}%\"></div>
+            </div>
+            <br>
+            Open Smeagy Ledger → <b>Budgets</b> to review or adjust the cap.
+          </td></tr>
+          <tr><td style=\"padding:14px 32px 22px 32px;font-size:11px;color:#9ca3af;border-top:1px solid #e5e7eb\">
+            You're receiving this because budget alert emails are enabled. Turn them off in Settings &rarr; Notifications anytime.
+          </td></tr>
+        </table>
+      </td></tr>
+    </table>
+    """
+
+    subj = f"[{headline}] {scope_label} · {pct}% of {fmt_amt}"
+    params = {
+        "from": sender,
+        "to": [user_email],
+        "subject": subj,
+        "html": html,
+    }
+    try:
+        result = await asyncio.to_thread(resend.Emails.send, params)
+        email_id = result.get("id") if isinstance(result, dict) else None
+        await _db.email_log.insert_one({
+            "user_id": user_id,
+            "email_id": email_id,
+            "to": [user_email],
+            "cc": [],
+            "subject": subj,
+            "kind": "budget_alert",
+            "sent_at": datetime.now(timezone.utc).isoformat(),
+        })
+    except Exception as e:
+        logger.warning(f"Budget alert email failed: {e}")

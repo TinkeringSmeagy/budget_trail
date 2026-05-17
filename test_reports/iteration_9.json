@@ -1,0 +1,37 @@
+{
+  "summary": "Iteration 9 — all 17 backend tests PASS (test_smeagy_v8.py / pytest_v9.xml). Verified: (a) ledger_density preference (default 'comfortable', accepts compact/comfortable/relaxed, rejects invalid → 400, persists via GET); (b) budget_alert_emails preference (default True, toggleable); (c) POST /api/transactions/recategorize inline path returns {async:false,updated,scanned} for small datasets; (d) async path returns {async:true,job_id,total} when >ASYNC_THRESHOLD=500 — seeded a fresh user with 550 txns via CSV import, dispatched, polled /api/jobs/{id} every 1s and confirmed status transitions queued→running→done with progress=100.0 and scanned==total; (e) GET /api/jobs lists the job; (f) GET /api/jobs/{unknown} → 404; (g) cross-user GET /api/jobs/{otherUserJobId} → 404; (h) POST /api/budgets/scan-alerts is idempotent — second call within same period returns sent=0 with checked unchanged; (i) disabled budget_alert_emails preference honored (sent=0). APScheduler confirmed via backend log: 'Reports scheduler started (daily 06:00 UTC + budget alerts 08:00 UTC).' with two jobs ('daily_reports' and 'scan_and_alert_all_budgets') registered. Regression: labels/rules/budgets/subscription endpoints still OK. FRONTEND UI testing was blocked by the preview environment's wake-up gating screen (Playwright sessions kept landing on emergentagent 'Wake up servers' page and the post-click wake-up was not completing within 3-min budget across two attempts). Static code review of Settings.jsx, Ledger CSS and PreferencesContext.jsx confirms the new UI hooks exist: density-compact/comfortable/relaxed buttons, toggle-budget-alerts switch, data-ledger-density attribute writer, .ledger-table td padding rules. ONE FRONTEND BUG found via static review of /app/frontend/src/pages/Settings.jsx: the Notifications <section> opened at line 135 is NEVER CLOSED before the Accessibility <section> opens at line 146 → invalid HTML (nested <section>) and the Accessibility card visually nests inside the Notifications card.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Settings page — Notifications section", "issue": "Missing closing </section> tag. Line 135 opens <section aria-labelledby='notif-h'> but line 146 opens the Accessibility <section> without closing the previous one. Insert </section> after line 143 (after the </ToggleRow/> ToggleRow closing). Currently produces invalid HTML and the Accessibility card visually nests inside the Notifications card.", "selector": "section[aria-labelledby='notif-h']", "priority": "HIGH"}
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_smeagy_v8.py",
+    "/app/test_reports/pytest/pytest_v9.xml"
+  ],
+  "action_items": [
+    "HIGH: Add a closing </section> tag in /app/frontend/src/pages/Settings.jsx after line 143 (after the budget-alerts ToggleRow) — currently the Notifications section is never closed and the Accessibility section nests inside it.",
+    "OPTIONAL: Main agent self-verify the density/notifications UI flow live once the preview wakes up (data-testid hooks are all wired up correctly per code review).",
+    "OPTIONAL: Consider exposing an admin/test-only endpoint to clear budget.alerts_sent so QA can re-test the alert-send path repeatedly without waiting for the next month."
+  ],
+  "critical_code_review_comments": [
+    "Settings.jsx unclosed <section> for Notifications (HIGH — see above).",
+    "/app/backend/budgets.py has duplicated logic between scan_and_alert_all_budgets() (scheduler) and trigger_scan() (HTTP endpoint) — ~50 lines repeated. Extract a shared `_alert_user_budgets(user_id, budgets)` helper to DRY up the email-send + idempotency-update block.",
+    "/app/backend/jobs.py run_recategorize_job() loads ALL transactions into memory (to_list(length=200000)). At scale this is fine for <50k, but consider an async cursor (db.transactions.find(...).batch_size(500) + async for) for large books — would also reduce peak RSS.",
+    "/app/backend/server.py is now 733 lines — well past the 700-line guideline. The recategorize inline path (lines 354-389) is ~35 lines duplicated from jobs.py run_recategorize_job; extract a shared `apply_recategorization(rows, user_id, ...) -> (updated, ops)` helper used by both paths.",
+    "/app/backend/jobs.py: schedule() uses asyncio.get_event_loop() which is deprecated in Python 3.12+. Use asyncio.get_running_loop() inside the request handler or asyncio.create_task(coro) directly.",
+    "/app/backend/budgets.py: trigger_scan() does not catch send_budget_alert exceptions individually — a single Resend 5xx aborts the whole batch. Wrap each per-budget send in try/except and continue.",
+    "PreferencesContext applies data-ledger-density to <html>; verify it also clears the attribute on logout to avoid leaking the previous user's density into the login screen."
+  ],
+  "updated_files": ["/app/backend/tests/test_smeagy_v8.py"],
+  "success_rate": {"backend": "100% (17/17)", "frontend": "unable to verify live UI in this run — code review only; 1 HIGH static bug found"},
+  "test_credentials": "demo@example.com / demo1234 (not used live this run because preview wake-up blocked). Backend tests spin up per-session fresh users via /api/auth/register.",
+  "seed_data_creation": "Inside TestRecategorizeAsync: a new throwaway user is created and 550 dummy txns imported via /api/csv/import to exercise the async path (cleaned up by being orphaned in DB — no cleanup endpoint exists). Inside TestBudgetAlerts: similar throwaway user with one -$500 transaction and a $100 discretionary budget to force over-budget alert.",
+  "retest_needed": true,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Backend regression script for iteration 9 = /app/backend/tests/test_smeagy_v8.py (17 tests, all PASS). Run with `REACT_APP_BACKEND_URL=$(grep REACT_APP_BACKEND_URL /app/frontend/.env | cut -d= -f2) pytest /app/backend/tests/test_smeagy_v8.py -v`. Note: each test class creates a fresh user; cross-user 404 test on /api/jobs is covered. The preview frontend was sleeping during this testing run and the wake-up flow did not complete in time; main agent should self-verify the density buttons and budget-alerts toggle once preview is awake. The only confirmed frontend issue is the missing </section> in Settings.jsx (line ~143).",
+  "rca of the issue": "Settings.jsx unclosed section RCA: lines 135-143 declare <section aria-labelledby='notif-h'><h2>Notifications</h2><ToggleRow .../></section-missing>. The very next line 145 says `{/* Accessibility */}` followed by `<section aria-labelledby='a11y-h'>` on line 146. Only one </section> tag closes the entire group at line 189 — meaning the Accessibility (and any later) section is rendered as a child of Notifications. Browsers will recover the malformed DOM, but: (a) modern-card backgrounds visually overlap, (b) screen-reader landmark navigation breaks (Accessibility section is no longer a top-level landmark), (c) future CSS selectors like `main > section` lose the Accessibility section. Fix: insert `</section>` after line 143 (after the closing of the budget-alerts ToggleRow component invocation)."
+}

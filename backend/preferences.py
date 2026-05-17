@@ -19,6 +19,7 @@ THEMES = {"light", "dark", "system"}
 FONTS = {"default", "dyslexic"}
 PALETTES = {"default", "colorblind"}  # deuteranopia/protanopia-safe
 TEXT_SIZES = {"small", "normal", "large", "xlarge"}
+LEDGER_DENSITIES = {"compact", "comfortable", "relaxed"}
 
 
 class PrefsIn(BaseModel):
@@ -26,9 +27,11 @@ class PrefsIn(BaseModel):
     font: Optional[str] = None
     palette: Optional[str] = None
     text_size: Optional[str] = None
+    ledger_density: Optional[str] = None
     high_contrast: Optional[bool] = None
     reduced_motion: Optional[bool] = None
     underline_links: Optional[bool] = None
+    budget_alert_emails: Optional[bool] = None
     name: Optional[str] = None  # profile name update
 
 
@@ -37,9 +40,11 @@ DEFAULTS = {
     "font": "default",
     "palette": "default",
     "text_size": "normal",
+    "ledger_density": "comfortable",
     "high_contrast": False,
     "reduced_motion": False,
     "underline_links": False,
+    "budget_alert_emails": True,
 }
 
 
@@ -90,12 +95,18 @@ async def update_prefs(body: PrefsIn, request: Request):
         if body.text_size not in TEXT_SIZES:
             raise HTTPException(400, f"text_size must be one of {TEXT_SIZES}")
         prefs_update["text_size"] = body.text_size
+    if body.ledger_density is not None:
+        if body.ledger_density not in LEDGER_DENSITIES:
+            raise HTTPException(400, f"ledger_density must be one of {LEDGER_DENSITIES}")
+        prefs_update["ledger_density"] = body.ledger_density
     if body.high_contrast is not None:
         prefs_update["high_contrast"] = bool(body.high_contrast)
     if body.reduced_motion is not None:
         prefs_update["reduced_motion"] = bool(body.reduced_motion)
     if body.underline_links is not None:
         prefs_update["underline_links"] = bool(body.underline_links)
+    if body.budget_alert_emails is not None:
+        prefs_update["budget_alert_emails"] = bool(body.budget_alert_emails)
 
     if body.name is not None:
         name = body.name.strip()[:80]  # cap length

@@ -105,8 +105,42 @@ export default function Settings() {
               </SelectContent>
             </Select>
           </div>
+
+          <div>
+            <Label className="overline mb-1 block">Ledger row density</Label>
+            <div className="flex gap-2 flex-wrap">
+              {[
+                { v: "compact", label: "Compact" },
+                { v: "comfortable", label: "Comfortable" },
+                { v: "relaxed", label: "Relaxed" },
+              ].map(({ v, label }) => (
+                <button
+                  key={v}
+                  onClick={() => update("ledger_density", v)}
+                  data-testid={`density-${v}`}
+                  className={`px-3 h-9 flex items-center gap-2 border text-xs font-medium rounded-md transition-colors ${prefs.ledger_density === v ? "border-[hsl(var(--primary))] bg-[var(--surface-tint)] text-[hsl(var(--primary))]" : "border-[hsl(var(--border))] hover:bg-[hsl(var(--accent))]"}`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <p className="text-xs text-[var(--text-secondary)] mt-1">
+              Controls padding on the desktop Ledger table.
+            </p>
+          </div>
         </div>
       </section>
+
+      {/* Notifications */}
+      <section className="modern-card p-5 mb-6" aria-labelledby="notif-h">
+        <h2 id="notif-h" className="overline mb-3">Notifications</h2>
+        <ToggleRow
+          label="Budget alert emails"
+          description="Email me when any budget crosses its alert threshold, or goes over budget. Sent at most once per month per budget."
+          checked={prefs.budget_alert_emails !== false}
+          onChange={(v) => update("budget_alert_emails", v)}
+          testid="toggle-budget-alerts"
+        />
 
       {/* Accessibility */}
       <section className="modern-card p-5 mb-6" aria-labelledby="a11y-h">

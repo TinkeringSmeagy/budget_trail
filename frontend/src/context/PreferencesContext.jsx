@@ -13,9 +13,11 @@ const DEFAULTS = {
   font: "default",
   palette: "default",
   text_size: "normal",
+  ledger_density: "comfortable",
   high_contrast: false,
   reduced_motion: false,
   underline_links: false,
+  budget_alert_emails: true,
 };
 
 function applyPreferences(prefs) {
@@ -32,6 +34,8 @@ function applyPreferences(prefs) {
   html.setAttribute("data-palette", prefs.palette);
   // Text size
   html.setAttribute("data-text-size", prefs.text_size);
+  // Ledger row density
+  html.setAttribute("data-ledger-density", prefs.ledger_density || "comfortable");
   // High contrast
   html.toggleAttribute("data-high-contrast", !!prefs.high_contrast);
   // Reduced motion (also honor OS preference)

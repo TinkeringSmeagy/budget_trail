@@ -4,6 +4,7 @@ Budgets per label or bucket. Monthly period (calendar-month) for now.
 Collection: budgets - {id, user_id, scope_type (label|bucket), scope_value, amount, alert_threshold, created_at}
 Uniqueness per (user_id, scope_type, scope_value).
 """
+import logging
 import uuid
 from datetime import datetime, timezone
 from typing import List, Optional
@@ -12,6 +13,8 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from encryption import decrypt_float
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/budgets")
 _db = None
@@ -190,3 +193,112 @@ async def delete_budget(budget_id: str, request: Request):
     if res.deleted_count == 0:
         raise HTTPException(404, "Budget not found")
     return {"ok": True}
+
+
+# ============================================================
+# Scheduled scan: emit alert emails when budgets cross thresholds.
+# Idempotent — uses budget.alerts_sent.{period_label} so each (budget, period,
+# state) is alerted at most once.
+# ============================================================
+async def scan_and_alert_all_budgets():
+    """Scheduler entrypoint. Walks all budgets, computes state, sends emails."""
+    from email_service import send_budget_alert
+    rows = await _db.budgets.find({}, {"_id": 0}).to_list(length=10000)
+    sent = 0
+    for b in rows:
+        try:
+            enriched = await _enrich(b)
+        except Exception:
+            continue
+        progress = enriched["progress"]
+        threshold = enriched["alert_threshold"]
+        # Only alert if at or above threshold (over or near limit)
+        if progress < threshold and not enriched["over_budget"]:
+            continue
+        state = "over" if enriched["over_budget"] else "near"
+        period = enriched["period_label"]
+        sent_map = b.get("alerts_sent") or {}
+        key = f"{period}:{state}"
+        if sent_map.get(key):
+            continue  # already alerted for this period+state
+        # Look up user
+        user_doc = await _db.users.find_one(
+            {"user_id": b["user_id"]},
+            {"_id": 0, "email": 1, "name": 1, "preferences": 1},
+        )
+        if not user_doc:
+            continue
+        prefs = user_doc.get("preferences") or {}
+        if prefs.get("budget_alert_emails") is False:
+            continue
+        await send_budget_alert(
+            user_email=user_doc["email"],
+            user_name=user_doc.get("name"),
+            scope_label=b["scope_value"],
+            scope_type=b["scope_type"],
+            amount=enriched["amount"],
+            spent=enriched["spent"],
+            progress=enriched["progress"],
+            period_label=enriched["period_label"],
+            over_budget=enriched["over_budget"],
+            user_id=b["user_id"],
+        )
+        sent_map[key] = datetime.now(timezone.utc).isoformat()
+        await _db.budgets.update_one(
+            {"id": b["id"]},
+            {"$set": {"alerts_sent": sent_map}},
+        )
+        sent += 1
+    logger.info(f"Budget alert scan: {sent} emails sent across {len(rows)} budgets")
+    return {"sent": sent, "checked": len(rows)}
+
+
+@router.post("/scan-alerts")
+async def trigger_scan(request: Request):
+    """Manual trigger for budget alert scan (also runs on schedule)."""
+    user = await _user(request)
+    # only allow user to scan their own — restrict the function to their budgets
+    rows = await _db.budgets.find({"user_id": user["user_id"]}, {"_id": 0}).to_list(length=200)
+    from email_service import send_budget_alert
+    sent = 0
+    for b in rows:
+        try:
+            enriched = await _enrich(b)
+        except Exception:
+            continue
+        if enriched["progress"] < enriched["alert_threshold"] and not enriched["over_budget"]:
+            continue
+        state = "over" if enriched["over_budget"] else "near"
+        period = enriched["period_label"]
+        sent_map = b.get("alerts_sent") or {}
+        key = f"{period}:{state}"
+        if sent_map.get(key):
+            continue
+        u = await _db.users.find_one(
+            {"user_id": user["user_id"]},
+            {"_id": 0, "email": 1, "name": 1, "preferences": 1},
+        )
+        if not u:
+            continue
+        prefs = u.get("preferences") or {}
+        if prefs.get("budget_alert_emails") is False:
+            continue
+        await send_budget_alert(
+            user_email=u["email"],
+            user_name=u.get("name"),
+            scope_label=b["scope_value"],
+            scope_type=b["scope_type"],
+            amount=enriched["amount"],
+            spent=enriched["spent"],
+            progress=enriched["progress"],
+            period_label=enriched["period_label"],
+            over_budget=enriched["over_budget"],
+            user_id=user["user_id"],
+        )
+        sent_map[key] = datetime.now(timezone.utc).isoformat()
+        await _db.budgets.update_one(
+            {"id": b["id"]},
+            {"$set": {"alerts_sent": sent_map}},
+        )
+        sent += 1
+    return {"sent": sent, "checked": len(rows)}

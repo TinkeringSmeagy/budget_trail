@@ -134,6 +134,14 @@
   html[data-text-size="large"]  body { font-size: 16px; }
   html[data-text-size="xlarge"] body { font-size: 18px; }
 
+  /* Ledger row density — applied via data-ledger-density on <html> */
+  html[data-ledger-density="compact"]     .ledger-table th { padding: 6px 10px; }
+  html[data-ledger-density="compact"]     .ledger-table td { padding: 6px 10px; }
+  html[data-ledger-density="comfortable"] .ledger-table th { padding: 10px 12px; }
+  html[data-ledger-density="comfortable"] .ledger-table td { padding: 12px 12px; }
+  html[data-ledger-density="relaxed"]     .ledger-table th { padding: 14px 14px; }
+  html[data-ledger-density="relaxed"]     .ledger-table td { padding: 18px 14px; font-size: 13.5px; }
+
   html[data-reduced-motion] *,
   html[data-reduced-motion] *::before,
   html[data-reduced-motion] *::after {

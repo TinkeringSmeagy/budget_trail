@@ -34,6 +34,7 @@ export default function Labels() {
   const [editing, setEditing] = useState(null); // {id?, name, bucket, keywords, mcc_codes}
   const [confirmDel, setConfirmDel] = useState(null);
   const [reapplying, setReapplying] = useState(false);
+  const [jobProgress, setJobProgress] = useState(null);
 
   const load = async () => {
     setLoading(true);
@@ -94,10 +95,38 @@ export default function Labels() {
     setReapplying(true);
     try {
       const { data } = await api.post("/transactions/recategorize");
-      toast.success(`Re-categorized ${data.updated} of ${data.scanned} transactions`);
+      if (data.async) {
+        toast.info(`Re-categorizing ${data.total} transactions in the background…`);
+        await pollJob(data.job_id);
+      } else {
+        toast.success(`Re-categorized ${data.updated} of ${data.scanned} transactions`);
+      }
     } catch {
       toast.error("Re-categorize failed");
-    } finally { setReapplying(false); }
+    } finally {
+      setReapplying(false);
+      setJobProgress(null);
+    }
+  };
+
+  const pollJob = async (jobId) => {
+    while (true) {
+      await new Promise((r) => setTimeout(r, 1500));
+      try {
+        const { data } = await api.get(`/jobs/${jobId}`);
+        if (data.status === "done") {
+          toast.success(`Re-categorized ${data.updated} of ${data.scanned} transactions`);
+          return;
+        }
+        if (data.status === "failed") {
+          toast.error(`Background job failed: ${data.error || "unknown"}`);
+          return;
+        }
+        setJobProgress({ pct: data.progress, scanned: data.scanned, total: data.total });
+      } catch {
+        return;
+      }
+    }
   };
 
   return (
@@ -113,7 +142,9 @@ export default function Labels() {
             disabled={reapplying}
             data-testid="labels-reapply"
           >
-            <Sparkle size={14} className="mr-1" /> {reapplying ? "Re-categorizing…" : "Re-categorize all"}
+            <Sparkle size={14} className="mr-1" /> {reapplying
+              ? jobProgress ? `${jobProgress.scanned}/${jobProgress.total} (${Math.round(jobProgress.pct)}%)` : "Re-categorizing…"
+              : "Re-categorize all"}
           </Button>
           <Button
             className="rounded-none bg-[var(--primary)] hover:bg-[var(--primary-hover)]"
