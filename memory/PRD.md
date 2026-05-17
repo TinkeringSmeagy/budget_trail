@@ -236,3 +236,25 @@ Web app for treating household finances like a business: import bank/credit-card
 - P3: Onboarding tour for first-time users
 - P3: Push notifications for budget alerts (currently email-only)
 - P3: Admin endpoint to clear budget.alerts_sent for QA testing
+
+## Iteration 10 (2026-02) - Insights digest + dashboard + gamified financial literacy
+- ✅ **Insights page** `/insights`:
+  - KPI deltas vs previous period (revenue, spending, net income + savings-rate %).
+  - "Things to review" anomalies: (a) transactions >2× the median for their label, (b) brand-new merchants this period.
+  - Top spending labels with progress bars, top budgets snapshot, on-pace velocity projections (monthly only), new recurring detections.
+  - Curated **17 financial-literacy resources** from CFPB, MyMoney.gov, FDIC, SEC, USA.gov, IRS, NEFE, JumpStart, NFCC, AnnualCreditReport, Schwab MoneyWise, Vanguard, Fidelity, Chase, BoA/Khan Academy, Wells Fargo, Morgan Stanley. All informational, no promo. Category-filtered.
+- ✅ **Gamified "Did you know?" tip**: 18 curated tips rotate deterministically (user-seeded + day-indexed). Streak counter via `insight_state` collection. 4 badge tiers (Curious 5, Engaged 15, Money-savvy 50, Financial Sage 100) with toast on unlock. Each tip links to a related resource.
+- ✅ **Digest emails** (Resend HTML): manual `/api/insights/digest/send?period=week|month`; scheduled weekly Monday 09:00 UTC + monthly day=1 09:30 UTC. Opt-in via `preferences.digest_frequency` (off/weekly/monthly, default weekly). Off/Weekly/Monthly selector in Settings → Notifications.
+- ✅ Resend sandbox error message bubbled up via 502 with actionable guidance (was misleading "check API key" 500).
+- ✅ Tests: 16/16 backend pass (test_smeagy_v9.py); 2 digest-send tests skipped because Resend free tier only delivers to the account owner.
+
+## Known platform limitation
+**Resend sandbox** — until a sending domain is verified at resend.com/domains, the configured key delivers ONLY to the account-owner email. Digest button now surfaces this clearly. To unlock multi-recipient digests in production, verify a domain and update `SENDER_EMAIL` in `/app/backend/.env`.
+
+## Backlog (post-iteration 10)
+- P3: Mobile receipt scanner (OCR → auto-create transaction) — NEXT
+- P3: Onboarding tour — AFTER scanner (so it can highlight Insights + scanner)
+- P3: Refactor `backend/server.py` (~800 lines now)
+- P3: Multi-currency support
+- P3: Push notifications for budget alerts
+- P3: Verify a Resend sending domain in production

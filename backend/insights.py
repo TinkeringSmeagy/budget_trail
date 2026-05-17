@@ -408,19 +408,20 @@ async def mark_tip_read(request: Request):
 # ============================================================
 # Digest email — manual trigger + scheduler entrypoint
 # ============================================================
-async def _send_digest_for_user(user_doc: dict, period: str = "week") -> bool:
-    """Build + send the insights digest email for a single user via Resend."""
+async def _send_digest_for_user(user_doc: dict, period: str = "week") -> tuple[bool, Optional[str]]:
+    """Build + send the insights digest email for a single user via Resend.
+    Returns (success, error_message)."""
     import os
     import resend
     api_key = os.environ.get("RESEND_API_KEY")
     sender = os.environ.get("SENDER_EMAIL", "onboarding@resend.dev")
     if not api_key:
-        return False
+        return (False, "RESEND_API_KEY not configured")
     resend.api_key = api_key
     user_id = user_doc["user_id"]
     email = user_doc.get("email")
     if not email:
-        return False
+        return (False, "User has no email on file")
 
     # Build the data: reuse get_insights logic without HTTP
     cur_start, cur_end, prev_start, prev_end = _period_bounds(period)
@@ -501,10 +502,11 @@ async def _send_digest_for_user(user_doc: dict, period: str = "week") -> bool:
             "period": period,
             "sent_at": datetime.now(timezone.utc).isoformat(),
         })
-        return True
+        return (True, None)
     except Exception as e:
-        logger.warning(f"Insights digest failed for {email}: {e}")
-        return False
+        msg = str(e)
+        logger.warning(f"Insights digest failed for {email}: {msg}")
+        return (False, msg)
 
 
 @router.post("/digest/send")
@@ -515,9 +517,15 @@ async def send_digest_manual(request: Request, period: Literal["week", "month"] 
     )
     if not udoc:
         raise HTTPException(404, "User not found")
-    ok = await _send_digest_for_user(udoc, period=period)
+    ok, err = await _send_digest_for_user(udoc, period=period)
     if not ok:
-        raise HTTPException(500, "Digest send failed (check RESEND_API_KEY env)")
+        # Bubble up Resend's real message so frontend can show a useful error
+        if err and "verify a domain" in err.lower():
+            raise HTTPException(
+                502,
+                "Email delivery is in sandbox mode. The Resend account owner must verify a sending domain at resend.com/domains, or the recipient must match the account owner's verified address.",
+            )
+        raise HTTPException(500, f"Digest send failed: {err or 'unknown error'}")
     return {"sent": True, "to": udoc["email"], "period": period}
 
 
@@ -531,7 +539,8 @@ async def scheduled_weekly_digest():
     rows = await cursor.to_list(length=20000)
     sent = 0
     for u in rows:
-        if await _send_digest_for_user(u, period="week"):
+        ok, _ = await _send_digest_for_user(u, period="week")
+        if ok:
             sent += 1
     logger.info(f"Weekly digest scan: {sent}/{len(rows)} sent")
     return {"sent": sent, "checked": len(rows)}
@@ -546,7 +555,8 @@ async def scheduled_monthly_digest():
     rows = await cursor.to_list(length=20000)
     sent = 0
     for u in rows:
-        if await _send_digest_for_user(u, period="month"):
+        ok, _ = await _send_digest_for_user(u, period="month")
+        if ok:
             sent += 1
     logger.info(f"Monthly digest scan: {sent}/{len(rows)} sent")
     return {"sent": sent, "checked": len(rows)}
