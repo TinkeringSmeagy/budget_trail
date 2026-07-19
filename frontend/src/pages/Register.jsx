@@ -78,6 +78,12 @@ export default function Register() {
           </Button>
         </form>
 
+        <p className="text-[11px] text-[var(--text-secondary)] mt-4 leading-relaxed">
+          By creating an account you agree to our{" "}
+          <Link to="/terms" className="text-[var(--primary)]">Terms</Link> and{" "}
+          <Link to="/privacy" className="text-[var(--primary)]">Privacy Policy</Link>.
+        </p>
+
         <p className="text-sm text-[var(--text-secondary)] mt-6">
           Already have an account?{" "}
           <Link to="/login" className="text-[var(--primary)] font-medium" data-testid="goto-login">Sign in</Link>

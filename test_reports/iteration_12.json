@@ -1,0 +1,66 @@
+{
+  "summary": "Iteration 12 hardening (rate-limiting + password-reset + demo login + landing + telemetry + T&C) — ALL green. Wrote /app/backend/tests/test_iteration12.py with 13 pytests covering the 5 new surface areas; all 13 PASS. Regression re-run of the previous suites (test_smoke.py + test_iteration11.py) after a backend restart to clear the in-memory rate-limit buckets: 21/21 PASS. Frontend Playwright e2e: 8/8 flows PASS — Landing page renders with data-testid='landing-page' + try-demo-button + footer Terms/Privacy links; /terms shows 'Terms of Service' with 10 h2 sections; /privacy shows 'Privacy Policy' with 10 h2 sections; /login has 'Try the sandbox — no signup' (data-testid=try-demo-login-button) + 'Continue with Google' + 'Forgot?' link (data-testid=goto-forgot); /register has Google + Terms/Privacy footnote; /forgot-password submits and shows confirmation (data-testid=forgot-sent); /reset-password?token=<real dev-token> flow updates the password → shows 'You're all set' (data-testid=reset-done) → nav to /login → login with new password works; landing 'Try the sandbox' click POSTs /api/auth/demo, stores JWT, navigates to /dashboard, tour dialog re-appears (STEP 1 OF 6). Verified: telemetry documents land in `telemetry_errors` Mongo collection (n=3 after tests) and both `telemetry_errors.ts_1` and `password_reset_tokens.expires_at_1` TTL indexes exist. DEMO PASSWORD RESTORED — final /api/auth/login with demo@example.com/demo1234 returns 200 so /app/memory/test_credentials.md remains valid. See action items for two behavioural notes for the main agent (neither is blocking).",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {
+        "endpoint": "POST /api/auth/register (rate limit side-effect)",
+        "issue": "The in-memory register bucket is IP-scoped at 5/hour. When pytest runs test_iteration11 + test_iteration12 in one session, the shared preview-URL IP exhausts the bucket and register-heavy tests start returning 429. Mitigation used: run test_iteration12 first (the destructive rate-limit test lives inside it), then restart backend (`sudo supervisorctl restart backend`) before rerunning the older suites. Suggest documenting this in DEPLOY.md and/or bumping the register limit to 20/hour for the preview environment via an env override so CI can run cleanly."
+      },
+      {
+        "endpoint": "GET /api/auth/password-reset/dev-token",
+        "issue": "Not rate-limited. Anyone hitting the preview URL while ENABLE_DEV_PASSWORD_RESET=true can enumerate valid emails (200 vs 404) and mint reset tokens. Only a private-alpha concern — but before flipping the flag off in prod, ensure the /request path (which IS rate-limited and non-enumerating) stays as the canonical entry point. As long as ENABLE_DEV_PASSWORD_RESET is false in prod, this is not exploitable."
+      },
+      {
+        "endpoint": "GET /api/auth/password-reset/dev-token",
+        "issue": "Returns 404 with distinct messages 'Not found' (feature disabled) vs 'No password account for that email' (email doesn't exist). Under an over-cautious threat model this leaks whether a mail is registered when the dev flag is on. Consider unifying to a single opaque 404 body."
+      }
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {
+        "screen": "Landing hero + login page",
+        "issues": [
+          "Console shows 3+ 401s on public routes (/, /login, /register, /forgot-password, /terms, /privacy) because AuthContext.checkAuth() unconditionally probes GET /api/auth/me on every page load. Harmless (401 is the expected 'not logged in' response) but pollutes logs and consumes an /api/auth/me call per visitor. Consider skipping the probe when localStorage['smeagy_token'] is absent."
+        ]
+      }
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iteration12.py",
+    "/app/test_reports/pytest/pytest_iter12.xml",
+    "/app/test_reports/pytest/pytest_iter11_regression.xml"
+  ],
+  "action_items": [
+    "OPTIONAL: In backend/auth.py bump the /register RateLimit from (5, 3600) to (20, 3600) OR make it env-driven (REGISTER_RATE_LIMIT_PER_HOUR) so CI/test harnesses don't collide with the anti-abuse limit. Documented in the minor-issues section — not a functional bug.",
+    "OPTIONAL: Skip GET /api/auth/me in the frontend AuthContext when there is no token in localStorage — removes the 401 console noise on public pages (Landing/Login/Register/Forgot/Reset/Terms/Privacy).",
+    "OPTIONAL: Harmonise the dev-token 404 responses so 'feature disabled' and 'no such account' return identical bodies, closing a small enumeration channel while the dev flag is on."
+  ],
+  "critical_code_review_comments": [
+    "backend/rate_limit.py — the limiter is per-worker in-memory. As soon as backend is scaled to >1 uvicorn worker or replicated behind Kubernetes, each replica keeps its own bucket and the effective limit is limit×replicas. The docstring already flags this ('sufficient for alpha with a single worker'); before beta, switch to Redis (fastapi-limiter) or Mongo-backed sliding window.",
+    "backend/rate_limit.py — trusts the raw X-Forwarded-For first token. In a hostile setup an attacker can spoof it to reset their own counter (`X-Forwarded-For: 1.2.3.<random>`). The Kubernetes ingress DOES rewrite XFF but only appends; make sure the ingress is configured to strip client-supplied XFF before this becomes a public prod endpoint. Alternatively, key by request.client.host directly.",
+    "backend/password_reset.py — _create_token_for() does NOT invalidate previously-issued unused tokens for the same user. A user who clicks 'forgot password' twice ends up with two live tokens; the first one remains valid until TTL expiry. Recommend $set: {used_at: now} on all other unused tokens for this user_id at creation time.",
+    "backend/password_reset.py — 'expires_at' comparison at line 136 assumes the mongo document stored a timezone-aware datetime; motor returns naive UTC for datetimes without tz. `exp.replace(tzinfo=timezone.utc)` handles this but is fragile — prefer storing an ISO string or using bson.datetime with tz consistently.",
+    "backend/telemetry.py — the /error endpoint accepts up to 10 KB of stack + 2 KB of message per event AND writes to Mongo synchronously per hit. At 30 req/min/IP that's 30 doc-writes per minute per attacker; with many IPs this can DoS the DB. Consider a lightweight in-memory ring buffer that flushes to Mongo asynchronously in batches.",
+    "backend/telemetry.py — 'from auth import _decode_jwt' is imported lazily inside the handler each call — small perf hit; prefer a module-level import guarded by a try/except.",
+    "frontend/src/pages/ResetPassword.jsx — token is read via useSearchParams but never validated against a length threshold client-side; a link like /reset-password?token=x submits and returns 400 from server. UX would be better if the client rejected tokens with length < 16 up-front.",
+    "frontend/src/pages/Landing.jsx — has two 'try-demo-button' + 'try-demo-button-footer' testids; make sure the E2E doc/tests reference the correct one. Current spec only names 'try-demo-button' (hero) which is fine.",
+    "backend/tests/conftest.py — still no assertion that REACT_APP_BACKEND_URL is set. If someone runs pytest before frontend/.env is populated the tests raise a bare KeyError. Prefer an explicit pytest.fail with a helpful message."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_iteration12.py"
+  ],
+  "success_rate": {
+    "backend": "100% (13/13 iteration12 tests + 21/21 previous regression tests)",
+    "frontend": "100% (8/8 Playwright flows — Landing, Terms, Privacy, Login, Register, ForgotPassword, ResetPassword, Demo→Dashboard)"
+  },
+  "test_credentials": "demo@example.com / demo1234 — password mutated + restored twice during testing; final /api/auth/login returned 200 so credentials in /app/memory/test_credentials.md remain valid.",
+  "seed_data_creation": "Each destructive test registers a fresh pytest_iter12_*@example.com throwaway user. One additional user (pytest_iter12_uiflow_<ts>@example.com) was created outside pytest to feed the Playwright reset-password UI flow with a real dev token. No demo-account transactions or labels were touched. 3 telemetry_errors docs were inserted by the telemetry test.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Regression files: /app/backend/tests/test_smoke.py + test_iteration11.py + test_iteration12.py. Run order should be smoke -> iter11 -> iter12 because iter12 has the destructive register-rate-limit test that exhausts the /register bucket. If your session hits 429s, `sudo supervisorctl restart backend && sleep 3` clears the in-memory limiter. Demo password is currently 'demo1234' (restored). Dev-token endpoint is gated by ENABLE_DEV_PASSWORD_RESET=true in backend/.env — do NOT flip this off unless retesting the 404 branch.",
+  "rca of the issue": "No functional bugs. The one 'gotcha' encountered during testing was the in-memory rate limiter — running test_iteration12's register-rate-limit test consumes 5 slots of the /register bucket for the shared preview IP, so a follow-up test_iteration11 run in the same session then 429s on every /register call. Root cause: rate_limit.py stores buckets in a process-local dict with no test-hook to reset. Mitigation for CI: (a) restart backend between test files, or (b) call rate_limit.reset_all() from a session-scoped autouse fixture, or (c) bump REGISTER_RATE_LIMIT_PER_HOUR to 20 via env for non-prod. Reproduced and mitigated by adding `sudo supervisorctl restart backend` before the regression rerun — after restart, 21/21 legacy tests re-passed."
+}

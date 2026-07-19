@@ -15,8 +15,10 @@ from typing import Optional
 import bcrypt
 import jwt
 import requests
-from fastapi import APIRouter, HTTPException, Header, Response, Request, Cookie
+from fastapi import APIRouter, HTTPException, Header, Response, Request, Cookie, Depends
 from pydantic import BaseModel, EmailStr
+
+from rate_limit import RateLimit
 
 logger = logging.getLogger(__name__)
 
@@ -122,7 +124,7 @@ async def current_user(
 
 
 # ---------- Endpoints ----------
-@router.post("/register")
+@router.post("/register", dependencies=[Depends(RateLimit("register", 5, 3600))])
 async def register(body: RegisterIn):
     existing = await _db.users.find_one({"email": body.email.lower()}, {"_id": 0})
     if existing:
@@ -140,7 +142,7 @@ async def register(body: RegisterIn):
     return {"token": token, "user": {"user_id": user_id, "email": body.email.lower(), "name": body.name}}
 
 
-@router.post("/login")
+@router.post("/login", dependencies=[Depends(RateLimit("login", 10, 900))])
 async def login(body: LoginIn):
     user = await _db.users.find_one({"email": body.email.lower()}, {"_id": 0})
     if not user or not user.get("password_hash"):
@@ -228,3 +230,25 @@ async def logout(response: Response, session_token: Optional[str] = Cookie(None)
         await _db.user_sessions.delete_many({"session_token": session_token})
     response.delete_cookie("session_token", path="/")
     return {"ok": True}
+
+
+@router.post("/demo", dependencies=[Depends(RateLimit("demo", 20, 3600))])
+async def demo_login():
+    """Sandbox login for public marketing landing page.
+
+    Returns a JWT bound to the DEMO_EMAIL account (default: demo@example.com).
+    That account is pre-seeded with sample transactions. If disabled via
+    DEMO_LOGIN_ENABLED=false, this endpoint 404s.
+    """
+    if os.environ.get("DEMO_LOGIN_ENABLED", "true").lower() != "true":
+        raise HTTPException(404, "Not found")
+    demo_email = os.environ.get("DEMO_EMAIL", "demo@example.com").lower()
+    user = await _db.users.find_one({"email": demo_email}, {"_id": 0})
+    if not user:
+        raise HTTPException(503, "Demo account is not provisioned. Ask an admin to seed it.")
+    token = _make_jwt(user["user_id"])
+    return {
+        "token": token,
+        "user": {"user_id": user["user_id"], "email": user["email"], "name": user.get("name")},
+        "demo": True,
+    }

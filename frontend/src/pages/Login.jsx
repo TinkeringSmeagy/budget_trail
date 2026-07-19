@@ -1,23 +1,42 @@
 import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
+import api from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { GoogleLogo, Vault } from "@phosphor-icons/react";
+import { formatApiErrorDetail } from "@/lib/format-error";
 
 export default function Login() {
-  const { loginWithPassword } = useAuth();
+  const { loginWithPassword, setUser } = useAuth();
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
+  const [demoBusy, setDemoBusy] = useState(false);
 
   const handleGoogle = () => {
     // REMINDER: DO NOT HARDCODE THE URL, OR ADD ANY FALLBACKS OR REDIRECT URLS, THIS BREAKS THE AUTH
     const redirectUrl = window.location.origin + "/dashboard";
     window.location.href = `https://auth.emergentagent.com/?redirect=${encodeURIComponent(redirectUrl)}`;
+  };
+
+  const tryDemo = async () => {
+    setDemoBusy(true);
+    try {
+      const { data } = await api.post("/auth/demo");
+      localStorage.setItem("smeagy_token", data.token);
+      try { localStorage.removeItem("smeagy_tour_seen_v1"); } catch (_e) { /* noop */ }
+      setUser(data.user);
+      toast.success("Welcome to the Smeagy sandbox");
+      navigate("/dashboard");
+    } catch (err) {
+      toast.error(formatApiErrorDetail(err.response?.data?.detail) || "Demo unavailable");
+    } finally {
+      setDemoBusy(false);
+    }
   };
 
   const submit = async (e) => {
@@ -28,7 +47,7 @@ export default function Login() {
       toast.success("Welcome back");
       navigate("/dashboard");
     } catch (err) {
-      toast.error(err.response?.data?.detail || "Login failed");
+      toast.error(formatApiErrorDetail(err.response?.data?.detail) || "Login failed");
     } finally {
       setBusy(false);
     }
@@ -80,6 +99,17 @@ export default function Login() {
             <GoogleLogo size={18} weight="bold" className="mr-2" /> Continue with Google
           </Button>
 
+          <Button
+            type="button"
+            variant="outline"
+            className="w-full rounded-none border-[var(--border)] mb-4"
+            onClick={tryDemo}
+            disabled={demoBusy}
+            data-testid="try-demo-login-button"
+          >
+            {demoBusy ? "Loading demo…" : "Try the sandbox — no signup"}
+          </Button>
+
           <div className="flex items-center gap-3 my-6">
             <div className="flex-1 h-px bg-[var(--border)]" />
             <span className="overline">or with email</span>
@@ -99,7 +129,16 @@ export default function Login() {
               />
             </div>
             <div>
-              <Label className="overline">Password</Label>
+              <div className="flex items-center justify-between">
+                <Label className="overline">Password</Label>
+                <Link
+                  to="/forgot-password"
+                  className="text-xs text-[var(--text-secondary)] hover:text-[var(--primary)]"
+                  data-testid="goto-forgot"
+                >
+                  Forgot?
+                </Link>
+              </div>
               <Input
                 type="password"
                 required

@@ -47,6 +47,8 @@ import recurring as recurring_module
 import jobs as jobs_module
 import insights as insights_module
 import receipt_scanner as receipt_scanner_module
+import password_reset as password_reset_module
+import telemetry as telemetry_module
 from encryption import encrypt_str, decrypt_str, encrypt_float, decrypt_float
 from storage import init_storage, put_object, get_object, APP_NAME
 from categorize import CATEGORIES
@@ -139,6 +141,9 @@ recurring_module.attach_db(db)
 jobs_module.attach_db(db)
 insights_module.attach_db(db)
 receipt_scanner_module.attach_db(db)
+password_reset_module.attach_db(db)
+telemetry_module.attach_db(db)
+telemetry_module.configure_json_logging()
 
 app = FastAPI(title="Smeagy Ledger")
 api = APIRouter(prefix="/api")
@@ -752,6 +757,8 @@ app.include_router(recurring_module.router)
 app.include_router(jobs_module.router)
 app.include_router(insights_module.router)
 app.include_router(receipt_scanner_module.router)
+app.include_router(password_reset_module.router)
+app.include_router(telemetry_module.router)
 app.include_router(api)
 
 app.add_middleware(
@@ -789,6 +796,11 @@ async def startup():
     await db.shares.create_index("token", unique=True)
     await db.shares.create_index([("user_id", 1), ("created_at", -1)])
     await db.share_extensions.create_index([("share_id", 1), ("status", 1)])
+    # Auth support collections
+    await db.password_reset_tokens.create_index("expires_at", expireAfterSeconds=0)
+    await db.password_reset_tokens.create_index("token", unique=True)
+    # Telemetry: 30-day retention
+    await db.telemetry_errors.create_index("ts", expireAfterSeconds=60 * 60 * 24 * 30)
     # Run idempotent data migrations
     try:
         import migrations as migrations_module
