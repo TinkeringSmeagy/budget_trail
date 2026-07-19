@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/select";
 import { toast } from "sonner";
 import { User, Sun, Moon, MonitorPlay, EyeSlash, Eye } from "@phosphor-icons/react";
+import { startOnboardingTour } from "@/components/OnboardingTour";
 
 export default function Settings() {
   const { user, setUser } = useAuth();
@@ -66,6 +67,27 @@ export default function Settings() {
         <Button onClick={saveName} disabled={savingProfile} className="rounded-none bg-[var(--primary)] hover:bg-[var(--primary-hover)] mt-3" data-testid="save-profile">
           {savingProfile ? "Saving…" : "Save profile"}
         </Button>
+      </section>
+
+      {/* Onboarding tour replay */}
+      <section className="modern-card p-5 mb-6" aria-labelledby="onboarding-h">
+        <h2 id="onboarding-h" className="overline mb-3">Onboarding</h2>
+        <div className="flex items-start justify-between gap-4">
+          <div className="flex-1 min-w-0">
+            <div className="text-sm font-medium">Product tour</div>
+            <div className="text-xs text-[var(--text-secondary)] mt-0.5">
+              Re-play the guided walkthrough of Import, Ledger, Receipt scanner and Insights.
+            </div>
+          </div>
+          <Button
+            variant="outline"
+            className="rounded-none border-[var(--border)]"
+            onClick={startOnboardingTour}
+            data-testid="replay-tour-button"
+          >
+            Replay tour
+          </Button>
+        </div>
       </section>
 
       {/* Appearance */}

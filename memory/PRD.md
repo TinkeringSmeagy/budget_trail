@@ -258,12 +258,36 @@ Web app for treating household finances like a business: import bank/credit-card
 - ✅ **CRITICAL fix — Insights 500**: `backend/insights.py::_totals()` was missed by the migration and still returned legacy keys, causing every `/api/insights` call to 500 with KeyError('income'). Renamed keys to income/spend/savings_investments/net. Verified with `TestRegressions::test_insights`.
 - ✅ Tests: **21/21 backend pass** (`test_iteration11.py` 18 + `test_smoke.py` 3). Testing agent iteration_11 confirmed: register/login OK, PL returns all GAAP buckets and no legacy, labels seeded with GAAP buckets, PATCH rejects legacy names, CSV import produces GAAP-tagged rows, budgets/rules accept GAAP + reject legacy, receipt scanner returns parsed fields with real image, insights/recurring/transactions all 200. Frontend confirmed: Login/Dashboard/Ledger/ReceiptScanDialog all render GAAP UI.
 
-## Backlog (post-iteration 11)
-- P3: **Onboarding tour** for first-time users (highlights Ledger + Scanner + Insights)
-- P3: **Refactor `backend/server.py`** (~800 lines) into per-domain routers
-- P3: Admin endpoint to clear `budget.alerts_sent` for QA
-- P3: Store scanned receipts server-side (return receipt_id vs base64) — code review flag from iter 11
-- P3: Pass user's live label list to the OCR prompt so `suggested_label` matches user's actual labels
-- P3: Multi-currency support
-- P3: Push notifications for budget alerts
-- P3: Verify a Resend sending domain in production
+## Iteration 12 (2026-02) - Onboarding tour + Alpha-readiness
+- ✅ **OnboardingTour component** (`/app/frontend/src/components/OnboardingTour.jsx`): 6-step guided walkthrough (Welcome → Import CSV → Ledger → Receipt scanner → Insights → Done). Auto-shows on first authenticated visit (localStorage flag `smeagy_tour_seen_v1`), navigates to each step's page via `useNavigate`. Skippable via X, replayable from Settings.
+- ✅ **Layout integration**: `useOnboardingTour` hook wired into `Layout.jsx` (auto-shows once); global `startOnboardingTour()` helper dispatches a window event so any component can trigger replay.
+- ✅ **Settings replay button**: New "Onboarding · Product tour · Replay tour" section in Settings.
+- ✅ **Google Sign-in parity on Register page**: Added "Continue with Google" button on `/register` (previously only on `/login`). Both use the same Emergent OAuth redirect (no hardcoded URLs).
+- ✅ **Alpha auth verified end-to-end via curl**: `POST /api/auth/register` → token+user_id; `POST /api/auth/login` (same account) → token; duplicate register → 400. bcrypt hashing, 7-day JWT, Emergent session bridging all intact.
+
+## Alpha-launch readiness snapshot (2026-02)
+Ready ✅:
+- Email/password register + login (with duplicate-email guard, bcrypt hashing)
+- Emergent Google OAuth on both `/login` and `/register`
+- AES-256-GCM field encryption for description/amount/comment
+- Encrypted object storage for receipts
+- CSV import + flexible mapping + duplicate detection
+- Full P&L dashboard on GAAP buckets
+- Receipt OCR scanner
+- Budgets + threshold alerts, Recurring detection, Insights digest
+- Onboarding tour + replay
+- Testing suite: 21/21 pytest passing
+
+Recommended before public alpha (P1):
+- ⚠️ **Rate limiting** on `/api/auth/register` and `/api/auth/login` (currently none — trivial abuse vector). SlowAPI + Redis or Mongo counter.
+- ⚠️ **Terms of Service + Privacy Policy** pages — required by most OAuth policies + email deliverability. Currently missing.
+- ⚠️ **Resend domain verification** — digest emails only reach account owner in sandbox mode.
+- ⚠️ **Error monitoring** (Sentry or equivalent) — currently only local logs.
+- ⚠️ **Password reset flow** — not implemented; forgotten-password locks alpha users out.
+
+Nice-to-have (P2):
+- Email verification on register
+- Session/token revoke UI
+- Data export (GDPR/portability)
+- CAPTCHA on register
+- 2FA / TOTP

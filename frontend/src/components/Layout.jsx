@@ -5,6 +5,7 @@ import {
   AddressBook, CalendarBlank, List, X, ChartPie, ShareNetwork, Gear, Tag, Target, Repeat, Lightbulb,
 } from "@phosphor-icons/react";
 import { useState, useEffect } from "react";
+import OnboardingTour, { useOnboardingTour } from "@/components/OnboardingTour";
 
 const NAV = [
   { to: "/dashboard", label: "Dashboard", icon: ChartLineUp, testid: "nav-dashboard" },
@@ -28,6 +29,7 @@ export default function Layout() {
   const navigate = useNavigate();
   const location = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const tour = useOnboardingTour();
 
   useEffect(() => { setMobileOpen(false); }, [location.pathname]);
 
@@ -108,6 +110,7 @@ export default function Layout() {
         </div>
         <Outlet />
       </main>
+      <OnboardingTour open={tour.open} onClose={tour.close} />
     </div>
   );
 }

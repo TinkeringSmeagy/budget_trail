@@ -5,13 +5,19 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
-import { Vault } from "@phosphor-icons/react";
+import { Vault, GoogleLogo } from "@phosphor-icons/react";
 
 export default function Register() {
   const { registerWithPassword } = useAuth();
   const navigate = useNavigate();
   const [form, setForm] = useState({ email: "", password: "", name: "" });
   const [busy, setBusy] = useState(false);
+
+  const handleGoogle = () => {
+    // REMINDER: DO NOT HARDCODE THE URL, OR ADD ANY FALLBACKS OR REDIRECT URLS, THIS BREAKS THE AUTH
+    const redirectUrl = window.location.origin + "/dashboard";
+    window.location.href = `https://auth.emergentagent.com/?redirect=${encodeURIComponent(redirectUrl)}`;
+  };
 
   const submit = async (e) => {
     e.preventDefault();
@@ -37,6 +43,22 @@ export default function Register() {
         </div>
         <div className="overline mb-1">Create account</div>
         <h2 className="font-display font-bold text-3xl tracking-tight mb-6">Start your ledger</h2>
+
+        <Button
+          type="button"
+          variant="outline"
+          className="w-full rounded-none border-[var(--border)] mb-4"
+          onClick={handleGoogle}
+          data-testid="google-register-button"
+        >
+          <GoogleLogo size={18} weight="bold" className="mr-2" /> Continue with Google
+        </Button>
+
+        <div className="flex items-center gap-3 my-4">
+          <div className="flex-1 h-px bg-[var(--border)]" />
+          <span className="overline">or with email</span>
+          <div className="flex-1 h-px bg-[var(--border)]" />
+        </div>
 
         <form onSubmit={submit} className="space-y-4">
           <div>
