@@ -124,7 +124,11 @@ async def current_user(
 
 
 # ---------- Endpoints ----------
-@router.post("/register", dependencies=[Depends(RateLimit("register", 5, 3600))])
+_REGISTER_LIMIT = int(os.environ.get("REGISTER_RATE_LIMIT_PER_HOUR", "5"))
+_LOGIN_LIMIT = int(os.environ.get("LOGIN_RATE_LIMIT_PER_15MIN", "10"))
+
+
+@router.post("/register", dependencies=[Depends(RateLimit("register", _REGISTER_LIMIT, 3600))])
 async def register(body: RegisterIn):
     existing = await _db.users.find_one({"email": body.email.lower()}, {"_id": 0})
     if existing:
@@ -142,7 +146,7 @@ async def register(body: RegisterIn):
     return {"token": token, "user": {"user_id": user_id, "email": body.email.lower(), "name": body.name}}
 
 
-@router.post("/login", dependencies=[Depends(RateLimit("login", 10, 900))])
+@router.post("/login", dependencies=[Depends(RateLimit("login", _LOGIN_LIMIT, 900))])
 async def login(body: LoginIn):
     user = await _db.users.find_one({"email": body.email.lower()}, {"_id": 0})
     if not user or not user.get("password_hash"):

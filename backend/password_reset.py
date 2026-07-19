@@ -56,6 +56,13 @@ def _reset_link(token: str) -> str:
 async def _create_token_for(user: dict) -> str:
     token = secrets.token_urlsafe(32)
     now = datetime.now(timezone.utc)
+    # Invalidate any previously-issued unused tokens for this user so only the
+    # most recent link works. Prevents lingering active tokens after a user
+    # clicks 'forgot password' more than once.
+    await _db.password_reset_tokens.update_many(
+        {"user_id": user["user_id"], "used_at": None},
+        {"$set": {"used_at": now, "superseded": True}},
+    )
     await _db.password_reset_tokens.insert_one({
         "token": token,
         "user_id": user["user_id"],

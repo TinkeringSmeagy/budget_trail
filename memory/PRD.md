@@ -265,10 +265,22 @@ Web app for treating household finances like a business: import bank/credit-card
 - ✅ **Google Sign-in parity on Register page**: Added "Continue with Google" button on `/register` (previously only on `/login`). Both use the same Emergent OAuth redirect (no hardcoded URLs).
 - ✅ **Alpha auth verified end-to-end via curl**: `POST /api/auth/register` → token+user_id; `POST /api/auth/login` (same account) → token; duplicate register → 400. bcrypt hashing, 7-day JWT, Emergent session bridging all intact.
 
+## Iteration 13 (2026-02) - Alpha hardening (rate limits, password reset, telemetry, landing, T&C)
+- ✅ **Rate limiting** (`/app/backend/rate_limit.py`): in-memory sliding-window limiter, env-tunable (`REGISTER_RATE_LIMIT_PER_HOUR`, `LOGIN_RATE_LIMIT_PER_15MIN`). Applied: `register` 5/IP/hr, `login` 10/IP/15min, `demo` 20/IP/hr, `password-reset` 3/email/hr + 10/IP/hr, `telemetry` 30/IP/min. 429 responses include `Retry-After` header.
+- ✅ **Password reset flow** (`/app/backend/password_reset.py`): `POST /api/auth/password-reset/request` (always 200, no email enumeration, invalidates prior tokens on new request), `POST /api/auth/password-reset/confirm`, `GET /dev-token` (gated by `ENABLE_DEV_PASSWORD_RESET=true`). Tokens: `secrets.token_urlsafe(32)`, 1-hr TTL, single-use, TTL index on `expires_at`. Frontend `ForgotPassword.jsx` + `ResetPassword.jsx` pages.
+- ✅ **Terms of Service + Privacy Policy** (`/terms`, `/privacy`) — public pages, standalone `LegalShell` component, 10 sections each, linked from Landing footer + Register footnote.
+- ✅ **Marketing landing page** (`/`) — hero, 6-feature grid, dual CTA (Try sandbox / Create account / Google), footer w/ legal links. Previously `/` redirected to `/dashboard`.
+- ✅ **"Try the sandbox" demo login** — `POST /api/auth/demo` returns JWT for `DEMO_EMAIL` (default `demo@example.com`). Button on Landing hero + Landing footer + Login page. Auto-resets tour flag so demo visitors see the walkthrough.
+- ✅ **Self-hosted telemetry** — backend `telemetry.py` emits structured JSON to stdout; frontend `installTelemetry()` (called from App.js) bridges `window.onerror` + `unhandledrejection` → `POST /api/telemetry/error` → `telemetry_errors` collection with 30-day TTL.
+- ✅ **AuthContext optimization**: skips `GET /api/auth/me` probe on public pages when neither `smeagy_token` in localStorage nor `session_token` cookie exists — eliminates 401 console noise on Landing/Login/Register/Terms/Privacy.
+- ✅ **`docs/DEPLOY.md`** — operator runbook covering Resend domain-verification steps, env-var reference, rate-limit table, telemetry inspection queries, and smoke-test cURL.
+- ✅ Tests: **33 pass + 1 intentional skip** (`test_smoke.py` 3, `test_iteration11.py` 18, `test_iteration12.py` 13). Testing agent iteration_12: 100% pass — 13/13 new backend + 8/8 Playwright frontend flows.
+
 ## Alpha-launch readiness snapshot (2026-02)
 Ready ✅:
-- Email/password register + login (with duplicate-email guard, bcrypt hashing)
+- Email/password register + login (with duplicate-email guard, bcrypt hashing, rate-limited)
 - Emergent Google OAuth on both `/login` and `/register`
+- **Password reset flow** (dev-token workaround while Resend is sandbox)
 - AES-256-GCM field encryption for description/amount/comment
 - Encrypted object storage for receipts
 - CSV import + flexible mapping + duplicate detection
@@ -276,18 +288,19 @@ Ready ✅:
 - Receipt OCR scanner
 - Budgets + threshold alerts, Recurring detection, Insights digest
 - Onboarding tour + replay
-- Testing suite: 21/21 pytest passing
+- **Marketing landing page + Try-the-sandbox demo login**
+- **Terms of Service + Privacy Policy**
+- **Rate limiting** on all auth endpoints
+- **Self-hosted error telemetry** (30-day TTL)
+- Testing suite: 33 passing (+1 skipped)
 
 Recommended before public alpha (P1):
-- ⚠️ **Rate limiting** on `/api/auth/register` and `/api/auth/login` (currently none — trivial abuse vector). SlowAPI + Redis or Mongo counter.
-- ⚠️ **Terms of Service + Privacy Policy** pages — required by most OAuth policies + email deliverability. Currently missing.
-- ⚠️ **Resend domain verification** — digest emails only reach account owner in sandbox mode.
-- ⚠️ **Error monitoring** (Sentry or equivalent) — currently only local logs.
-- ⚠️ **Password reset flow** — not implemented; forgotten-password locks alpha users out.
+- ⚠️ **Resend domain verification** — operator task, steps in `docs/DEPLOY.md`. Without this, digest + password-reset emails only deliver to Resend account owner.
+- ⚠️ **Multi-worker rate limiter** — move `rate_limit.py` from in-process to Redis/Mongo before scaling backend replicas.
+- ⚠️ **Kubernetes ingress XFF handling** — verify ingress strips client-supplied `X-Forwarded-For` (see code-review flag in iter_12).
 
 Nice-to-have (P2):
-- Email verification on register
+- Email verification on register / CAPTCHA / 2FA / data export
+- Turn off `ENABLE_DEV_PASSWORD_RESET` in prod once Resend domain is verified
 - Session/token revoke UI
-- Data export (GDPR/portability)
-- CAPTCHA on register
-- 2FA / TOTP
+- Batched async telemetry writes (in-memory ring buffer → Mongo)

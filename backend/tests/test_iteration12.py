@@ -183,13 +183,15 @@ class TestRateLimit:
         assert results[3] == 429, f"expected 429 on 4th, got {results}"
 
     def test_register_rate_limits_at_6th_from_same_ip(self):
-        # This is a destructive test that consumes the register bucket.
-        # Runs after all other tests that call /register (there is only one earlier:
-        # TestPasswordReset uses /register once). So bucket has ~1 hit already; we
-        # send 5 more (total 6, limit=5) and expect the 5th to already 429 OR the
-        # 6th to 429. Accept either.
+        # Read the configured limit (env-overridable for preview) so this test
+        # is portable between local (default=5) and preview (env-bumped).
+        limit = int(os.environ.get("REGISTER_RATE_LIMIT_PER_HOUR", "5"))
+        if limit > 20:
+            import pytest
+            pytest.skip(f"REGISTER_RATE_LIMIT_PER_HOUR={limit} > 20 — skipping to avoid burst-registering many users")
+        # Fire limit+2 attempts and expect at least one 429.
         codes = []
-        for i in range(6):
+        for i in range(limit + 2):
             email = _fresh_email("rl_reg")
             r = requests.post(f"{API}/auth/register",
                               json={"email": email, "password": "TestPass123!"},
@@ -200,4 +202,6 @@ class TestRateLimit:
                 assert "retry-after" in {k.lower() for k in r.headers.keys()}, \
                     f"Retry-After header missing: {dict(r.headers)}"
                 break
-        assert 429 in codes, f"expected a 429 within 6 register attempts, got {codes}"
+        assert 429 in codes, (
+            f"expected a 429 within {limit + 2} register attempts (limit={limit}), got {codes}"
+        )

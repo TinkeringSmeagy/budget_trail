@@ -25,6 +25,14 @@ export function AuthProvider({ children }) {
       setLoading(false);
       return;
     }
+    // Optimization: on public pages the user has no token and no session cookie
+    // — skip the /me probe so we don't spam 401s on Landing/Login/Register/etc.
+    const hasBearer = !!localStorage.getItem("smeagy_token");
+    const hasSessionCookie = document.cookie.includes("session_token=");
+    if (!hasBearer && !hasSessionCookie) {
+      setLoading(false);
+      return;
+    }
     checkAuth();
   }, [checkAuth]);
 
