@@ -20,7 +20,7 @@ Web app for treating household finances like a business: import bank/credit-card
 - Frontend: React 19 + React Router + shadcn/ui + recharts + Phosphor Icons
 - Storage: Emergent Object Storage (`smeagy-ledger/receipts/{user_id}/{uuid}.{ext}`)
 - Encryption: AES-256-GCM per field (description, amount, comment)
-- Categorization: keyword rule engine → 5 categories (revenue, fixed_cost, discretionary, asset, uncategorized)
+- Categorization: keyword rule engine → GAAP-aligned buckets (income, essentials, lifestyle, savings_investments, debt_service, taxes, business, transfers, uncategorized)
 
 ## What's Been Implemented (2026-02)
 - ✅ Email/password register, login, JWT (7d)
@@ -251,10 +251,19 @@ Web app for treating household finances like a business: import bank/credit-card
 ## Known platform limitation
 **Resend sandbox** — until a sending domain is verified at resend.com/domains, the configured key delivers ONLY to the account-owner email. Digest button now surfaces this clearly. To unlock multi-recipient digests in production, verify a domain and update `SENDER_EMAIL` in `/app/backend/.env`.
 
-## Backlog (post-iteration 10)
-- P3: Mobile receipt scanner (OCR → auto-create transaction) — NEXT
-- P3: Onboarding tour — AFTER scanner (so it can highlight Insights + scanner)
-- P3: Refactor `backend/server.py` (~800 lines now)
+## Iteration 11 (2026-02) - GAAP category migration + Receipt Scanner OCR
+- ✅ **GAAP category migration**: Replaced legacy 5-bucket schema (revenue, fixed_cost, discretionary, asset) with GAAP-aligned 9-bucket schema (income, essentials, lifestyle, savings_investments, debt_service, taxes, business, transfers, uncategorized). Startup auto-migration in `backend/migrations.py` rewrites existing user data.
+- ✅ **Mobile Receipt Scanner (OCR)**: `POST /api/receipts/scan` via `emergentintegrations` GPT-4o Vision. Frontend `ReceiptScanDialog.jsx` accessible from Ledger — upload photo, get parsed merchant/date/amount/suggested_label, create transaction.
+- ✅ **Test suite unblock**: Deleted 8 broken legacy test files under `/app/backend/tests/` (referenced deprecated buckets), added `conftest.py` (loads `REACT_APP_BACKEND_URL` from frontend/.env), and a fresh `test_smoke.py` (3 GAAP-schema smoke tests).
+- ✅ **CRITICAL fix — Insights 500**: `backend/insights.py::_totals()` was missed by the migration and still returned legacy keys, causing every `/api/insights` call to 500 with KeyError('income'). Renamed keys to income/spend/savings_investments/net. Verified with `TestRegressions::test_insights`.
+- ✅ Tests: **21/21 backend pass** (`test_iteration11.py` 18 + `test_smoke.py` 3). Testing agent iteration_11 confirmed: register/login OK, PL returns all GAAP buckets and no legacy, labels seeded with GAAP buckets, PATCH rejects legacy names, CSV import produces GAAP-tagged rows, budgets/rules accept GAAP + reject legacy, receipt scanner returns parsed fields with real image, insights/recurring/transactions all 200. Frontend confirmed: Login/Dashboard/Ledger/ReceiptScanDialog all render GAAP UI.
+
+## Backlog (post-iteration 11)
+- P3: **Onboarding tour** for first-time users (highlights Ledger + Scanner + Insights)
+- P3: **Refactor `backend/server.py`** (~800 lines) into per-domain routers
+- P3: Admin endpoint to clear `budget.alerts_sent` for QA
+- P3: Store scanned receipts server-side (return receipt_id vs base64) — code review flag from iter 11
+- P3: Pass user's live label list to the OCR prompt so `suggested_label` matches user's actual labels
 - P3: Multi-currency support
 - P3: Push notifications for budget alerts
 - P3: Verify a Resend sending domain in production

@@ -83,11 +83,11 @@ async def _txns_in_range(user_id: str, start: str, end: str) -> list[dict]:
 
 
 def _totals(txns: list[dict]) -> dict:
-    rev = sum(t["amount"] for t in txns if t["amount"] > 0)
+    income = sum(t["amount"] for t in txns if t["amount"] > 0)
     spend = sum(-t["amount"] for t in txns if t["amount"] < 0 and t["category"] in ("essentials", "lifestyle", "debt_service", "taxes", "business"))
-    asset = sum(-t["amount"] for t in txns if t["amount"] < 0 and t["category"] == "savings_investments")
-    net = rev - spend
-    return {"revenue": round(rev, 2), "spend": round(spend, 2), "asset": round(asset, 2), "net": round(net, 2)}
+    savings = sum(-t["amount"] for t in txns if t["amount"] < 0 and t["category"] == "savings_investments")
+    net = income - spend
+    return {"income": round(income, 2), "spend": round(spend, 2), "savings_investments": round(savings, 2), "net": round(net, 2)}
 
 
 def _by_label(txns: list[dict]) -> dict:
