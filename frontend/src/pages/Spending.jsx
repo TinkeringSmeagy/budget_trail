@@ -111,7 +111,7 @@ export default function Spending({ tokenMode = null }) {
             <>
               <Input type="date" className="rounded-none h-9 w-40" value={range.from} onChange={(e) => setRange({...range, from: e.target.value})} />
               <Input type="date" className="rounded-none h-9 w-40" value={range.to} onChange={(e) => setRange({...range, to: e.target.value})} />
-              <Button onClick={() => fetchData(range)} className="h-9 rounded-none bg-[var(--primary)] hover:bg-[var(--primary-hover)]">Apply</Button>
+              <Button onClick={() => fetchData(range)} className="h-9 rounded-none bg-[hsl(var(--primary))] hover:bg-[var(--primary-hover)]">Apply</Button>
             </>
           )}
         </div>
@@ -262,7 +262,7 @@ function Card({ title, view, setView, options, children }) {
               aria-selected={view === v}
               onClick={() => setView(v)}
               data-testid={`view-${title.toLowerCase().replace(/\s+/g,'-')}-${v}`}
-              className={`px-2 h-7 text-xs border ${view === v ? "border-[var(--primary)] bg-[var(--surface)] text-[var(--primary)]" : "border-[var(--border)] text-[var(--text-secondary)]"}`}
+              className={`px-2 h-7 text-xs border ${view === v ? "border-[hsl(var(--primary))] bg-[var(--surface)] text-[hsl(var(--primary))]" : "border-[var(--border)] text-[var(--text-secondary)]"}`}
             >
               <Icon size={12} className="inline mr-1" /> {v}
             </button>

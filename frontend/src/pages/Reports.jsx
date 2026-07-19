@@ -127,19 +127,19 @@ export default function Reports() {
       <div className="overline">Automation</div>
       <h1 className="font-display font-bold text-4xl tracking-tight leading-none mt-2 mb-2">Reports</h1>
       <p className="text-sm text-[var(--text-secondary)] mb-6">
-        Generate P&amp;L statements on demand and schedule them to send automatically to your accountant, spouse, or yourself.
+        Generate money summaries on demand and schedule them to email automatically to your accountant, spouse, or yourself.
       </p>
 
       {!isPro && (
-        <div className="border-l-4 border-[var(--primary)] bg-[var(--surface-tint)] p-4 mb-6 flex items-start gap-3" data-testid="pro-banner">
-          <Crown size={20} weight="duotone" className="text-[var(--primary)] mt-0.5" />
+        <div className="border-l-4 border-[hsl(var(--primary))] bg-[var(--surface-tint)] p-4 mb-6 flex items-start gap-3" data-testid="pro-banner">
+          <Crown size={20} weight="duotone" className="text-[hsl(var(--primary))] mt-0.5" />
           <div className="flex-1">
             <div className="font-medium text-sm">Scheduled reports is a Pro feature</div>
             <div className="text-xs text-[var(--text-secondary)] mt-0.5">
-              Upgrade to send automatic monthly P&amp;L emails to anyone.
+              Upgrade to send automatic monthly money-summary emails to anyone.
             </div>
           </div>
-          <Button className="rounded-none bg-[var(--primary)] hover:bg-[var(--primary-hover)]" onClick={() => navigate("/billing")}>
+          <Button className="rounded-none bg-[hsl(var(--primary))] hover:bg-[var(--primary-hover)]" onClick={() => navigate("/billing")}>
             See plans
           </Button>
         </div>
@@ -228,7 +228,7 @@ export default function Reports() {
                     key={c.id}
                     disabled={taken}
                     onClick={() => addRecipient("cc", c.email)}
-                    className={`text-xs px-2 py-1 border ${taken ? "border-[var(--border)] opacity-50 cursor-not-allowed" : "border-[var(--border)] hover:border-[var(--primary)] hover:text-[var(--primary)]"}`}
+                    className={`text-xs px-2 py-1 border ${taken ? "border-[var(--border)] opacity-50 cursor-not-allowed" : "border-[var(--border)] hover:border-[hsl(var(--primary))] hover:text-[hsl(var(--primary))]"}`}
                   >
                     {c.name ? `${c.name} <${c.email}>` : c.email}
                   </button>
@@ -252,7 +252,7 @@ export default function Reports() {
 
         <div className="mt-4 flex justify-end">
           <Button
-            className="rounded-none bg-[var(--primary)] hover:bg-[var(--primary-hover)]"
+            className="rounded-none bg-[hsl(var(--primary))] hover:bg-[var(--primary-hover)]"
             onClick={create}
             disabled={creating}
             data-testid="create-schedule"

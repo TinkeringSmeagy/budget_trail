@@ -73,7 +73,7 @@ export default function Dashboard() {
 
   const applyCustom = () => fetchPl(range);
 
-  if (loading && !pl) return <div className="p-8 overline">Loading P&amp;L…</div>;
+  if (loading && !pl) return <div className="p-8 overline">Loading your money summary…</div>;
 
   const t = pl?.totals || {};
   const monthly = pl?.monthly || [];
@@ -91,9 +91,9 @@ export default function Dashboard() {
     <div className="p-8 max-w-[1400px]" data-testid="dashboard-page">
       <div className="flex flex-wrap items-end justify-between gap-6 mb-8">
         <div>
-          <div className="overline">P&amp;L Statement</div>
+          <div className="overline">Money summary</div>
           <h1 className="font-display font-bold text-4xl sm:text-5xl tracking-tight leading-none mt-2">
-            Household P&amp;L
+            Where your money went
           </h1>
           <p className="text-sm text-[var(--text-secondary)] mt-2">
             Across {pl?.transaction_count || 0} transactions
@@ -129,7 +129,7 @@ export default function Dashboard() {
               </div>
               <button
                 onClick={applyCustom}
-                className="h-9 px-4 bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white text-xs font-medium"
+                className="h-9 px-4 bg-[hsl(var(--primary))] hover:bg-[var(--primary-hover)] text-white text-xs font-medium"
                 data-testid="apply-range-button"
               >
                 Apply
@@ -151,17 +151,17 @@ export default function Dashboard() {
         <div className="lg:col-span-2 modern-card p-6">
           <div className="flex items-end justify-between mb-4">
             <div>
-              <div className="overline">Net income</div>
+              <div className="overline">Money left over</div>
               <div className="font-display font-bold text-4xl font-mono-num tracking-tight mt-1">
                 <span className={pl?.net_income >= 0 ? "num-positive" : "num-negative"}>
                   {fmt(pl?.net_income)}
                 </span>
               </div>
               <div className="text-xs text-[var(--text-secondary)] mt-1">
-                Savings rate: {((pl?.savings_rate || 0) * 100).toFixed(1)}%
+                You saved: {((pl?.savings_rate || 0) * 100).toFixed(1)}% of what you brought in
               </div>
             </div>
-            <Wallet size={36} weight="duotone" className="text-[var(--primary)]" />
+            <Wallet size={36} weight="duotone" className="text-[hsl(var(--primary))]" />
           </div>
 
           {monthly.length > 0 ? (
@@ -180,13 +180,13 @@ export default function Dashboard() {
             </ResponsiveContainer>
           ) : (
             <div className="text-sm text-[var(--text-secondary)] py-12 text-center border border-dashed border-[var(--border)]">
-              Import a CSV to see monthly trends.
+              Upload a bank statement to see monthly patterns.
             </div>
           )}
         </div>
 
         <div className="modern-card p-6">
-          <div className="overline mb-3">Expense composition</div>
+          <div className="overline mb-3">Where you spent it</div>
           {pieData.length > 0 ? (
             <ResponsiveContainer width="100%" height={220}>
               <PieChart>
@@ -216,27 +216,27 @@ export default function Dashboard() {
       {/* P&L Statement table */}
       <div className="mt-6 modern-card overflow-hidden">
         <div className="p-4 border-b border-[hsl(var(--border))] flex items-center justify-between">
-          <div className="overline">Statement view</div>
+          <div className="overline">The details</div>
         </div>
         <table className="w-full ledger-table">
           <thead>
             <tr>
-              <th className="text-left">Line Item</th>
+              <th className="text-left">What</th>
               <th className="text-right">Amount</th>
-              <th className="text-left">Classification</th>
+              <th className="text-left">Kind of spending</th>
             </tr>
           </thead>
           <tbody>
-            <tr><td>Income</td><td className="text-right font-mono-num num-positive">{fmt(t.income)}</td><td><CategoryChip cat="income" /></td></tr>
-            <tr><td>Essentials</td><td className="text-right font-mono-num num-negative">({fmt(t.essentials)})</td><td><CategoryChip cat="essentials" /></td></tr>
-            <tr><td>Lifestyle</td><td className="text-right font-mono-num num-negative">({fmt(t.lifestyle)})</td><td><CategoryChip cat="lifestyle" /></td></tr>
-            <tr><td>Debt Service</td><td className="text-right font-mono-num num-negative">({fmt(t.debt_service || 0)})</td><td><CategoryChip cat="debt_service" /></td></tr>
+            <tr><td>Money in (paychecks, side income)</td><td className="text-right font-mono-num num-positive">{fmt(t.income)}</td><td><CategoryChip cat="income" /></td></tr>
+            <tr><td>Essentials (housing, food, healthcare)</td><td className="text-right font-mono-num num-negative">({fmt(t.essentials)})</td><td><CategoryChip cat="essentials" /></td></tr>
+            <tr><td>Lifestyle (dining, entertainment, travel)</td><td className="text-right font-mono-num num-negative">({fmt(t.lifestyle)})</td><td><CategoryChip cat="lifestyle" /></td></tr>
+            <tr><td>Debt payments (credit card, loans)</td><td className="text-right font-mono-num num-negative">({fmt(t.debt_service || 0)})</td><td><CategoryChip cat="debt_service" /></td></tr>
             <tr><td>Taxes</td><td className="text-right font-mono-num num-negative">({fmt(t.taxes || 0)})</td><td><CategoryChip cat="taxes" /></td></tr>
-            <tr><td>Business Expenses</td><td className="text-right font-mono-num num-negative">({fmt(t.business || 0)})</td><td><CategoryChip cat="business" /></td></tr>
-            <tr><td className="font-semibold">Net Income</td><td className={`text-right font-mono-num font-semibold ${pl?.net_income >= 0 ? "num-positive" : "num-negative"}`}>{fmt(pl?.net_income)}</td><td></td></tr>
-            <tr><td>Savings & Investments</td><td className="text-right font-mono-num">{fmt(t.savings_investments)}</td><td><CategoryChip cat="savings_investments" /></td></tr>
-            <tr><td className="text-[var(--text-secondary)]">Transfers</td><td className="text-right font-mono-num text-[var(--text-secondary)]">{fmt(t.transfers || 0)}</td><td><CategoryChip cat="transfers" /></td></tr>
-            <tr><td className="text-[var(--text-secondary)]">Uncategorized</td><td className="text-right font-mono-num text-[var(--text-secondary)]">{fmt(t.uncategorized)}</td><td><CategoryChip cat="uncategorized" /></td></tr>
+            <tr><td>Work-related spending</td><td className="text-right font-mono-num num-negative">({fmt(t.business || 0)})</td><td><CategoryChip cat="business" /></td></tr>
+            <tr><td className="font-semibold">Money left over</td><td className={`text-right font-mono-num font-semibold ${pl?.net_income >= 0 ? "num-positive" : "num-negative"}`}>{fmt(pl?.net_income)}</td><td></td></tr>
+            <tr><td>Savings &amp; investments (money you set aside)</td><td className="text-right font-mono-num">{fmt(t.savings_investments)}</td><td><CategoryChip cat="savings_investments" /></td></tr>
+            <tr><td className="text-[var(--text-secondary)]">Transfers between accounts</td><td className="text-right font-mono-num text-[var(--text-secondary)]">{fmt(t.transfers || 0)}</td><td><CategoryChip cat="transfers" /></td></tr>
+            <tr><td className="text-[var(--text-secondary)]">Not sorted yet</td><td className="text-right font-mono-num text-[var(--text-secondary)]">{fmt(t.uncategorized)}</td><td><CategoryChip cat="uncategorized" /></td></tr>
           </tbody>
         </table>
       </div>

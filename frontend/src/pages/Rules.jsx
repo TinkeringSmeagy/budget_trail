@@ -136,7 +136,7 @@ export default function Rules() {
                     <div key={g.bucket}>
                       {g.items.map((l) => (
                         <SelectItem key={l.id} value={`label:${l.name}`}>
-                          <Tag size={11} className="inline mr-1.5 text-[var(--primary)]" />
+                          <Tag size={11} className="inline mr-1.5 text-[hsl(var(--primary))]" />
                           {l.name}
                           <span className="text-[10px] text-[var(--text-secondary)] ml-2">{g.bucket}</span>
                         </SelectItem>
@@ -151,7 +151,7 @@ export default function Rules() {
               </SelectContent>
             </Select>
           </div>
-          <Button type="submit" className="rounded-none bg-[var(--primary)] hover:bg-[var(--primary-hover)]" data-testid="rule-add-button">
+          <Button type="submit" className="rounded-none bg-[hsl(var(--primary))] hover:bg-[var(--primary-hover)]" data-testid="rule-add-button">
             <Plus size={14} className="mr-1" /> Add
           </Button>
         </div>
@@ -196,7 +196,7 @@ export default function Rules() {
                 <td>
                   {r.label ? (
                     <span className="inline-flex items-center gap-1.5">
-                      <Tag size={11} className="text-[var(--primary)]" />
+                      <Tag size={11} className="text-[hsl(var(--primary))]" />
                       <span className="text-sm font-medium">{r.label}</span>
                       {r.category && <CategoryChip cat={r.category} />}
                     </span>

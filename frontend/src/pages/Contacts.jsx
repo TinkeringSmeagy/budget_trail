@@ -58,7 +58,7 @@ export default function Contacts() {
             <label className="overline mb-1 block">Display name (optional)</label>
             <Input className="rounded-none" value={name} onChange={(e) => setName(e.target.value)} placeholder="Sarah at Smith CPA" data-testid="contact-name-input" />
           </div>
-          <Button type="submit" className="rounded-none bg-[var(--primary)] hover:bg-[var(--primary-hover)]" data-testid="contact-add-button">
+          <Button type="submit" className="rounded-none bg-[hsl(var(--primary))] hover:bg-[var(--primary-hover)]" data-testid="contact-add-button">
             <Plus size={14} className="mr-1" /> Add
           </Button>
         </div>

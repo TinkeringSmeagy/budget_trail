@@ -108,7 +108,7 @@ export default function Privacy() {
 
       <LegalSection heading="10. Contact">
         <p>
-          Questions or requests? Email <a href="mailto:privacy@smeagyledger.example" className="text-[var(--primary)] font-medium">privacy@smeagyledger.example</a>.
+          Questions or requests? Email <a href="mailto:privacy@smeagyledger.example" className="text-[hsl(var(--primary))] font-medium">privacy@smeagyledger.example</a>.
         </p>
       </LegalSection>
     </LegalShell>

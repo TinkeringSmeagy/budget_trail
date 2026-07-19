@@ -7,13 +7,13 @@ export function LegalShell({ title, updated, children, testid }) {
       <header className="border-b border-[var(--border)] bg-[var(--bg)]">
         <div className="max-w-3xl mx-auto px-6 py-5 flex items-center justify-between">
           <Link to="/" className="flex items-center gap-2">
-            <Vault size={22} weight="duotone" className="text-[var(--primary)]" />
+            <Vault size={22} weight="duotone" className="text-[hsl(var(--primary))]" />
             <span className="font-display font-bold text-lg">Smeagy Ledger</span>
           </Link>
           <div className="flex items-center gap-4 text-sm">
             <Link to="/terms" className="text-[var(--text-secondary)] hover:text-[var(--text-primary)]">Terms</Link>
             <Link to="/privacy" className="text-[var(--text-secondary)] hover:text-[var(--text-primary)]">Privacy</Link>
-            <Link to="/login" className="text-[var(--primary)] font-medium">Sign in</Link>
+            <Link to="/login" className="text-[hsl(var(--primary))] font-medium">Sign in</Link>
           </div>
         </div>
       </header>
@@ -28,7 +28,7 @@ export function LegalShell({ title, updated, children, testid }) {
       <footer className="border-t border-[var(--border)] mt-12">
         <div className="max-w-3xl mx-auto px-6 py-6 text-xs text-[var(--text-secondary)] flex flex-wrap gap-4 justify-between">
           <span>&copy; Smeagy Ledger · Alpha</span>
-          <span>Questions? <a href="mailto:hello@smeagyledger.example" className="text-[var(--primary)]">hello@smeagyledger.example</a></span>
+          <span>Questions? <a href="mailto:hello@smeagyledger.example" className="text-[hsl(var(--primary))]">hello@smeagyledger.example</a></span>
         </div>
       </footer>
     </div>

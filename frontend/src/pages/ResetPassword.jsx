@@ -39,7 +39,7 @@ export default function ResetPassword() {
     <div className="min-h-screen flex items-center justify-center p-8 bg-[var(--surface)]">
       <div className="w-full max-w-sm modern-card p-8" data-testid="reset-page">
         <div className="flex items-center gap-2 mb-6">
-          <Vault size={22} weight="duotone" className="text-[var(--primary)]" />
+          <Vault size={22} weight="duotone" className="text-[hsl(var(--primary))]" />
           <span className="font-display font-bold text-lg">Smeagy Ledger</span>
         </div>
 
@@ -48,7 +48,7 @@ export default function ResetPassword() {
             <h2 className="font-display font-bold text-2xl tracking-tight mb-2">Missing token</h2>
             <p className="text-sm text-[var(--text-secondary)]">
               This link is invalid. Please request a new reset from{" "}
-              <Link to="/forgot-password" className="text-[var(--primary)] font-medium">Forgot password</Link>.
+              <Link to="/forgot-password" className="text-[hsl(var(--primary))] font-medium">Forgot password</Link>.
             </p>
           </div>
         ) : done ? (
@@ -59,7 +59,7 @@ export default function ResetPassword() {
             </p>
             <Button
               onClick={() => navigate("/login")}
-              className="w-full rounded-none bg-[var(--primary)] hover:bg-[var(--primary-hover)]"
+              className="w-full rounded-none bg-[hsl(var(--primary))] hover:bg-[var(--primary-hover)]"
               data-testid="reset-goto-login"
             >
               Continue to sign in
@@ -93,7 +93,7 @@ export default function ResetPassword() {
               <Button
                 type="submit"
                 disabled={busy}
-                className="w-full rounded-none bg-[var(--primary)] hover:bg-[var(--primary-hover)]"
+                className="w-full rounded-none bg-[hsl(var(--primary))] hover:bg-[var(--primary-hover)]"
                 data-testid="reset-submit"
               >
                 {busy ? "Updating…" : "Update password"}

@@ -276,6 +276,22 @@ Web app for treating household finances like a business: import bank/credit-card
 - ✅ **`docs/DEPLOY.md`** — operator runbook covering Resend domain-verification steps, env-var reference, rate-limit table, telemetry inspection queries, and smoke-test cURL.
 - ✅ Tests: **33 pass + 1 intentional skip** (`test_smoke.py` 3, `test_iteration11.py` 18, `test_iteration12.py` 13). Testing agent iteration_12: 100% pass — 13/13 new backend + 8/8 Playwright frontend flows.
 
+## Iteration 14 (2026-02) - Accessibility + plain-language copy pass
+- ✅ **CRITICAL fix — primary CTA button invisible until hover**: `--primary` was defined as a raw HSL triplet (`222 60% 28%`) so `bg-[var(--primary)]` computed to an invalid CSS value and rendered transparent. Only `--primary-hover` (wrapped in `hsl(...)`) worked, hence the hover-only visibility. **Fix**: bulk-migrated all `bg-[var(--primary)] / text-[var(--primary)] / border-[var(--primary)] / focus:ring-[var(--primary)]` → `hsl(var(--primary))` across 21 files (105 usages). Verified: Landing "See a live example" button now computes to `rgb(29, 54, 114)` (dark navy) with white text — high contrast (WCAG AAA).
+- ✅ **Plain-language copy pass** — rewrote all customer-facing text to remove financial/technical jargon for LMI + upper-median-income households with high-school-level education:
+  - **Landing hero**: "Treat your home like a business" → "Finally know where your money goes." Subhead now says "Upload your bank statements … No spreadsheets. No accountant needed. Your info stays locked up and only you can see it."
+  - **Landing CTAs**: "Try the sandbox" → "See a live example"; "Create free account" → "Sign up — it's free"; "Continue with Google" → "Sign in with Google".
+  - **Landing feature cards**: "Reconciliation ledger / GAAP category / Bookkeeping OCR / AES-256-GCM" → "See every transaction / Snap receipts with your phone / Simple money summary / Friendly weekly check-in / Your data stays yours / Cancel any time".
+  - **Landing eyebrow**: "Built for household CFOs" → "Made for families, not accountants".
+  - **Login left panel**: "Import bank CSVs, reconcile every line…" → "Upload your bank statement, look through your spending, snap photos of receipts, and see a simple weekly summary".
+  - **Onboarding tour** rewritten: "1. Import a CSV / Reconcile in the Ledger / GAAP-aligned category / AES-256-GCM at rest" → "Step 1 — Add your bank statement / Step 2 — Look through your spending / Step 3 — Snap a receipt / Step 4 — Your weekly check-in".
+  - **Sidebar nav** rewritten: Ledger → Transactions, Import CSV → Add statement, Recurring → Monthly bills, Contacts → People, Insights → Weekly check-in.
+  - **Dashboard**: h1 "Household P&L" → "Where your money went"; "Net income · Savings rate: 61.7%" → "Money left over · You saved: 61.7% of what you brought in"; "Expense composition" → "Where you spent it"; "Statement view · Line Item · Classification" → "The details · What / Amount / Kind of spending"; table rows include examples ("Money in (paychecks, side income)", "Debt payments (credit card, loans)").
+  - **Forgot password**: "Enter the email tied to your account and we'll send a one-time reset link" → "Type in the email you used to sign up and we'll send you a link to pick a new password".
+  - **Settings**: "Onboarding · Product tour · Replay tour" → "Walkthrough · See the intro walkthrough again · Show me again".
+- ✅ **Accessibility**: added a keyboard-only "Skip to main content" link at the top of the authenticated Layout (`data-testid="skip-to-main"`) — invisible until focused, then jumps to `#main-content`. Improves keyboard-nav experience for the app's authenticated surface.
+- ✅ Lint clean on all touched files. Self-tested via Playwright screenshots: Landing button is solid navy on white; Dashboard renders plain-language h1 + KPI labels + table.
+
 ## Alpha-launch readiness snapshot (2026-02)
 Ready ✅:
 - Email/password register + login (with duplicate-email guard, bcrypt hashing, rate-limited)

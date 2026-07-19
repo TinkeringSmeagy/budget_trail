@@ -10,7 +10,7 @@ const fmt = (n) =>
 const CADENCE_COLORS = {
   weekly: "var(--cat-discretionary)",
   biweekly: "var(--cat-discretionary)",
-  monthly: "var(--primary)",
+  monthly: "hsl(var(--primary))",
   quarterly: "var(--cat-fixed)",
   yearly: "var(--cat-asset)",
 };

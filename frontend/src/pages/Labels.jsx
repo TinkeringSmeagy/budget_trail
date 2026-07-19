@@ -146,7 +146,7 @@ export default function Labels() {
               : "Re-categorize all"}
           </Button>
           <Button
-            className="rounded-none bg-[var(--primary)] hover:bg-[var(--primary-hover)]"
+            className="rounded-none bg-[hsl(var(--primary))] hover:bg-[var(--primary-hover)]"
             onClick={() => setEditing({ ...blank })}
             data-testid="add-label-btn"
           >
@@ -180,7 +180,7 @@ export default function Labels() {
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex items-center gap-2 min-w-0">
-                    <Tag size={14} className="text-[var(--primary)] shrink-0" />
+                    <Tag size={14} className="text-[hsl(var(--primary))] shrink-0" />
                     <div className="font-medium text-sm truncate">{l.name}</div>
                     {l.is_default && <span className="text-[10px] overline text-[var(--text-secondary)]">default</span>}
                   </div>
@@ -193,7 +193,7 @@ export default function Labels() {
                         keywords: l.keywords.join(", "),
                         mcc_codes: l.mcc_codes.join(", "),
                       })}
-                      className="text-[var(--text-secondary)] hover:text-[var(--primary)] p-1"
+                      className="text-[var(--text-secondary)] hover:text-[hsl(var(--primary))] p-1"
                       data-testid={`edit-label-${l.name}`}
                       aria-label="Edit"
                     >
@@ -291,7 +291,7 @@ export default function Labels() {
           <DialogFooter>
             <Button variant="outline" className="rounded-none" onClick={() => setEditing(null)}>Cancel</Button>
             <Button
-              className="rounded-none bg-[var(--primary)] hover:bg-[var(--primary-hover)]"
+              className="rounded-none bg-[hsl(var(--primary))] hover:bg-[var(--primary-hover)]"
               onClick={save}
               data-testid="label-save"
             >

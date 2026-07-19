@@ -30,7 +30,7 @@ export default function Login() {
       localStorage.setItem("smeagy_token", data.token);
       try { localStorage.removeItem("smeagy_tour_seen_v1"); } catch (_e) { /* noop */ }
       setUser(data.user);
-      toast.success("Welcome to the Smeagy sandbox");
+      toast.success("Welcome — this is the sample account");
       navigate("/dashboard");
     } catch (err) {
       toast.error(formatApiErrorDetail(err.response?.data?.detail) || "Demo unavailable");
@@ -62,17 +62,17 @@ export default function Login() {
           <span className="font-display font-bold text-2xl">Smeagy Ledger</span>
         </div>
         <div className="z-10 max-w-md">
-          <div className="overline text-white/60">Household P&amp;L · Reconciliation · Encrypted</div>
+          <div className="overline text-white/60">See your money · Simple · Private</div>
           <h1 className="font-display text-5xl font-extrabold leading-none mt-4">
-            Treat your home<br />like a business.
+            See exactly where<br />your money goes.
           </h1>
           <p className="mt-6 text-white/80 leading-relaxed">
-            Import bank CSVs, reconcile every line with comments and receipts,
-            and read your household&apos;s P&amp;L like an operator.
+            Upload your bank statement, look through your spending, snap photos of receipts,
+            and see a simple weekly summary — all in one place.
           </p>
         </div>
         <div className="z-10 text-xs text-white/60 font-mono-num">
-          AES-256-GCM · TLS · Zero-third-party tracking
+          Locked-up storage · No ads · No selling your info
         </div>
         <div
           className="absolute inset-0 opacity-30"
@@ -87,7 +87,7 @@ export default function Login() {
       <div className="flex items-center justify-center p-8">
         <div className="w-full max-w-sm">
           <div className="overline mb-2">Sign in</div>
-          <h2 className="font-display font-bold text-3xl tracking-tight mb-8">Access your ledger</h2>
+          <h2 className="font-display font-bold text-3xl tracking-tight mb-8">Welcome back</h2>
 
           <Button
             type="button"
@@ -96,7 +96,7 @@ export default function Login() {
             onClick={handleGoogle}
             data-testid="google-login-button"
           >
-            <GoogleLogo size={18} weight="bold" className="mr-2" /> Continue with Google
+            <GoogleLogo size={18} weight="bold" className="mr-2" /> Sign in with Google
           </Button>
 
           <Button
@@ -107,7 +107,7 @@ export default function Login() {
             disabled={demoBusy}
             data-testid="try-demo-login-button"
           >
-            {demoBusy ? "Loading demo…" : "Try the sandbox — no signup"}
+            {demoBusy ? "Loading example…" : "See a live example — no signup"}
           </Button>
 
           <div className="flex items-center gap-3 my-6">
@@ -133,7 +133,7 @@ export default function Login() {
                 <Label className="overline">Password</Label>
                 <Link
                   to="/forgot-password"
-                  className="text-xs text-[var(--text-secondary)] hover:text-[var(--primary)]"
+                  className="text-xs text-[var(--text-secondary)] hover:text-[hsl(var(--primary))]"
                   data-testid="goto-forgot"
                 >
                   Forgot?
@@ -151,7 +151,7 @@ export default function Login() {
             <Button
               type="submit"
               disabled={busy}
-              className="w-full rounded-none bg-[var(--primary)] hover:bg-[var(--primary-hover)]"
+              className="w-full rounded-none bg-[hsl(var(--primary))] hover:bg-[var(--primary-hover)]"
               data-testid="login-submit"
             >
               {busy ? "Signing in…" : "Sign in"}
@@ -160,7 +160,7 @@ export default function Login() {
 
           <p className="text-sm text-[var(--text-secondary)] mt-6">
             No account?{" "}
-            <Link to="/register" className="text-[var(--primary)] font-medium" data-testid="goto-register">
+            <Link to="/register" className="text-[hsl(var(--primary))] font-medium" data-testid="goto-register">
               Create one
             </Link>
           </p>

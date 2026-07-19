@@ -10,43 +10,43 @@ const STEPS = [
   {
     icon: Vault,
     title: "Welcome to Smeagy Ledger",
-    body: "Treat your household like a business. We'll walk you through the four things worth knowing in under a minute.",
-    cta: "Let's go",
+    body: "This is a quick 60-second walk-through of the four things you'll use most. You can skip anytime with the X in the corner.",
+    cta: "Show me around",
     nav: null,
   },
   {
     icon: UploadSimple,
-    title: "1. Import a CSV",
-    body: "Head to Import CSV and drop a bank or credit-card export. Flexible column mapping handles most banks; duplicates are auto-detected.",
-    cta: "Show me Import",
+    title: "Step 1 — Add your bank statement",
+    body: "Download the transactions file from your bank's website (most banks call it \"Export\" or \"Download CSV\") and drop it here. If your columns are named differently, we'll ask you what's what — no computer skills needed.",
+    cta: "Show me where",
     nav: "/upload",
   },
   {
     icon: Receipt,
-    title: "2. Reconcile in the Ledger",
-    body: "Every transaction lands in the Ledger with an auto-suggested GAAP category. Click any row to edit the category, label, add a comment, or attach a receipt image.",
-    cta: "Open Ledger",
+    title: "Step 2 — Look through your spending",
+    body: "Every purchase shows up as a row. Tap any row to change what it's for (\"groceries\", \"gas\", \"kid's school\"), leave yourself a note, or attach a photo of the receipt.",
+    cta: "Take me to the list",
     nav: "/ledger",
   },
   {
     icon: Camera,
-    title: "3. Scan receipts on the go",
-    body: "In the Ledger, tap Scan receipt to snap a photo. Our OCR extracts merchant, date, amount and a suggested label — one tap to save.",
+    title: "Step 3 — Snap a receipt",
+    body: "See the camera icon in the transactions page? Take a picture of any paper receipt and Smeagy fills in the store, date and total for you. Great for cash purchases.",
     cta: "Next",
     nav: null,
   },
   {
     icon: Lightbulb,
-    title: "4. Learn from Insights",
-    body: "Every week you get gamified insights: net-income deltas, anomalies, budget velocity, a rotating financial-literacy tip, and streak badges. Optional weekly email digest.",
-    cta: "Open Insights",
+    title: "Step 4 — Your weekly check-in",
+    body: "Once a week we point out where you spent more or less than usual, the bills you pay over and over, and share one quick money tip. Optional email if you'd like it delivered.",
+    cta: "Show me an example",
     nav: "/insights",
   },
   {
     icon: Vault,
-    title: "You're set",
-    body: "Your data is AES-256-GCM encrypted at rest. Re-play this tour any time from Settings → Onboarding.",
-    cta: "Start using Smeagy",
+    title: "You're all set",
+    body: "Your info is locked up so only you can see it. If you want to see this again later, click Settings → Replay walkthrough.",
+    cta: "Get started",
     nav: "/dashboard",
   },
 ];
@@ -100,7 +100,7 @@ export default function OnboardingTour({ open, onClose }) {
 
         <div className="p-6">
           <div className="w-11 h-11 flex items-center justify-center border border-[var(--border)] mb-4">
-            <Icon size={22} weight="duotone" className="text-[var(--primary)]" />
+            <Icon size={22} weight="duotone" className="text-[hsl(var(--primary))]" />
           </div>
           <h2 id="onboarding-title" className="font-display font-bold text-2xl tracking-tight leading-tight">
             {S.title}
@@ -115,7 +115,7 @@ export default function OnboardingTour({ open, onClose }) {
             {STEPS.map((_, i) => (
               <span
                 key={i}
-                className={`h-1 w-6 ${i === step ? "bg-[var(--primary)]" : "bg-[var(--border)]"}`}
+                className={`h-1 w-6 ${i === step ? "bg-[hsl(var(--primary))]" : "bg-[var(--border)]"}`}
               />
             ))}
           </div>
@@ -131,7 +131,7 @@ export default function OnboardingTour({ open, onClose }) {
             )}
             <button
               onClick={advance}
-              className="px-4 h-9 text-xs font-medium bg-[var(--primary)] hover:bg-[var(--primary-hover)] text-white inline-flex items-center gap-2"
+              className="px-4 h-9 text-xs font-medium bg-[hsl(var(--primary))] hover:bg-[var(--primary-hover)] text-white inline-flex items-center gap-2"
               data-testid="onboarding-next"
             >
               {S.cta} <ArrowRight size={14} weight="bold" />

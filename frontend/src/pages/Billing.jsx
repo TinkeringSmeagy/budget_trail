@@ -127,8 +127,8 @@ export default function Billing() {
               data-testid={`plan-${p.id}`}
               className={`text-left border-2 p-6 transition-all ${
                 isSelected
-                  ? "border-[var(--primary)] bg-[var(--surface)] shadow-[4px_4px_0_0_#111827]"
-                  : "border-[var(--border)] hover:border-[var(--primary)]"
+                  ? "border-[hsl(var(--primary))] bg-[var(--surface)] shadow-[4px_4px_0_0_#111827]"
+                  : "border-[var(--border)] hover:border-[hsl(var(--primary))]"
               }`}
             >
               <div className="flex items-center justify-between mb-3">
@@ -149,7 +149,7 @@ export default function Billing() {
                 ${p.monthly_equivalent.toFixed(2)}/month equivalent · {p.days} days
               </div>
               {isSelected && (
-                <div className="text-xs text-[var(--primary)] mt-3 font-medium flex items-center gap-1">
+                <div className="text-xs text-[hsl(var(--primary))] mt-3 font-medium flex items-center gap-1">
                   <CheckCircle size={12} weight="fill" /> Selected
                 </div>
               )}
@@ -171,10 +171,10 @@ export default function Billing() {
             <li className="flex items-center gap-2 text-[var(--text-secondary)]"><XCircle size={14} /> Email reports + scheduled sends</li>
           </ul>
         </div>
-        <div className="border-2 border-[var(--primary)] bg-[var(--surface)] p-6 relative">
-          <div className="absolute -top-3 left-6 bg-[var(--primary)] text-white text-xs px-2 py-0.5 tracking-wider uppercase">Pro</div>
+        <div className="border-2 border-[hsl(var(--primary))] bg-[var(--surface)] p-6 relative">
+          <div className="absolute -top-3 left-6 bg-[hsl(var(--primary))] text-white text-xs px-2 py-0.5 tracking-wider uppercase">Pro</div>
           <div className="flex items-center gap-2 mt-2">
-            <Crown size={18} weight="duotone" className="text-[var(--primary)]" />
+            <Crown size={18} weight="duotone" className="text-[hsl(var(--primary))]" />
             <div className="overline">Pro · Tax-Ready</div>
           </div>
           <ul className="mt-4 space-y-1.5 text-sm">
@@ -187,7 +187,7 @@ export default function Billing() {
           <Button
             onClick={upgrade}
             disabled={busy}
-            className="mt-5 w-full rounded-none bg-[var(--primary)] hover:bg-[var(--primary-hover)]"
+            className="mt-5 w-full rounded-none bg-[hsl(var(--primary))] hover:bg-[var(--primary-hover)]"
             data-testid="upgrade-pro-button"
           >
             {busy ? "Loading…" : <>

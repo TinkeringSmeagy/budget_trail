@@ -100,7 +100,7 @@ export default function Budgets() {
       <div className="flex flex-wrap items-end justify-between gap-3 mt-2 mb-2">
         <h1 className="font-display font-bold text-3xl sm:text-4xl tracking-tight leading-none">Budgets</h1>
         <Button
-          className="rounded-none bg-[var(--primary)] hover:bg-[var(--primary-hover)]"
+          className="rounded-none bg-[hsl(var(--primary))] hover:bg-[var(--primary-hover)]"
           onClick={() => setOpen(true)}
           data-testid="add-budget-btn"
         >
@@ -281,7 +281,7 @@ export default function Budgets() {
           <DialogFooter>
             <Button variant="outline" className="rounded-none" onClick={() => setOpen(false)}>Cancel</Button>
             <Button
-              className="rounded-none bg-[var(--primary)] hover:bg-[var(--primary-hover)]"
+              className="rounded-none bg-[hsl(var(--primary))] hover:bg-[var(--primary-hover)]"
               onClick={create}
               data-testid="budget-save"
             >

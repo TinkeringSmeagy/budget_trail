@@ -33,7 +33,7 @@ export default function Terms() {
         <p>
           Sensitive fields (transaction descriptions, amounts, comments) are encrypted at rest with
           AES-256-GCM. Receipt images are stored in encrypted object storage. See our{" "}
-          <a href="/privacy" className="text-[var(--primary)] font-medium">Privacy Policy</a> for the full detail.
+          <a href="/privacy" className="text-[hsl(var(--primary))] font-medium">Privacy Policy</a> for the full detail.
         </p>
       </LegalSection>
 
@@ -99,7 +99,7 @@ export default function Terms() {
 
       <LegalSection heading="10. Contact">
         <p>
-          Questions about these Terms? Email <a href="mailto:hello@smeagyledger.example" className="text-[var(--primary)] font-medium">hello@smeagyledger.example</a>.
+          Questions about these Terms? Email <a href="mailto:hello@smeagyledger.example" className="text-[hsl(var(--primary))] font-medium">hello@smeagyledger.example</a>.
         </p>
       </LegalSection>
     </LegalShell>

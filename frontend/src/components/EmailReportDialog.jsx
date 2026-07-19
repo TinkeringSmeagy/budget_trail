@@ -114,7 +114,7 @@ export default function EmailReportDialog({ open, onOpenChange, userEmail }) {
       <button
         onClick={() => saveAsContact(email)}
         title="Save as contact"
-        className="text-[var(--text-secondary)] hover:text-[var(--primary)]"
+        className="text-[var(--text-secondary)] hover:text-[hsl(var(--primary))]"
       ><BookmarkSimple size={11} /></button>
       <button
         onClick={() => removeEmail(target, email)}
@@ -236,7 +236,7 @@ export default function EmailReportDialog({ open, onOpenChange, userEmail }) {
                       key={c.id}
                       disabled={inAny}
                       onClick={() => addEmail("cc", c.email)}
-                      className={`text-xs px-2 py-1 border ${inAny ? "border-[var(--border)] text-[var(--text-secondary)] opacity-50 cursor-not-allowed" : "border-[var(--border)] hover:border-[var(--primary)] hover:text-[var(--primary)]"}`}
+                      className={`text-xs px-2 py-1 border ${inAny ? "border-[var(--border)] text-[var(--text-secondary)] opacity-50 cursor-not-allowed" : "border-[var(--border)] hover:border-[hsl(var(--primary))] hover:text-[hsl(var(--primary))]"}`}
                       data-testid={`contact-${c.email}`}
                     >
                       {c.name ? `${c.name} <${c.email}>` : c.email}
@@ -255,7 +255,7 @@ export default function EmailReportDialog({ open, onOpenChange, userEmail }) {
               onChange={(e) => setNote(e.target.value)}
               rows={3}
               placeholder="e.g., Hi Sarah, here's last month's P&L for review."
-              className="w-full text-sm p-2 border border-[var(--border)] rounded-none focus:outline-none focus:ring-1 focus:ring-[var(--primary)] font-sans"
+              className="w-full text-sm p-2 border border-[var(--border)] rounded-none focus:outline-none focus:ring-1 focus:ring-[hsl(var(--primary))] font-sans"
               data-testid="email-note"
             />
           </div>
@@ -266,7 +266,7 @@ export default function EmailReportDialog({ open, onOpenChange, userEmail }) {
             Cancel
           </Button>
           <Button
-            className="rounded-none bg-[var(--primary)] hover:bg-[var(--primary-hover)]"
+            className="rounded-none bg-[hsl(var(--primary))] hover:bg-[var(--primary-hover)]"
             onClick={send}
             disabled={sending || to.length === 0}
             data-testid="email-send-button"

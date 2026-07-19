@@ -64,19 +64,19 @@ export default function Settings() {
             <Input value={name} onChange={(e) => setName(e.target.value)} className="rounded-none" data-testid="profile-name" />
           </div>
         </div>
-        <Button onClick={saveName} disabled={savingProfile} className="rounded-none bg-[var(--primary)] hover:bg-[var(--primary-hover)] mt-3" data-testid="save-profile">
+        <Button onClick={saveName} disabled={savingProfile} className="rounded-none bg-[hsl(var(--primary))] hover:bg-[var(--primary-hover)] mt-3" data-testid="save-profile">
           {savingProfile ? "Saving…" : "Save profile"}
         </Button>
       </section>
 
       {/* Onboarding tour replay */}
       <section className="modern-card p-5 mb-6" aria-labelledby="onboarding-h">
-        <h2 id="onboarding-h" className="overline mb-3">Onboarding</h2>
+        <h2 id="onboarding-h" className="overline mb-3">Walkthrough</h2>
         <div className="flex items-start justify-between gap-4">
           <div className="flex-1 min-w-0">
-            <div className="text-sm font-medium">Product tour</div>
+            <div className="text-sm font-medium">See the intro walkthrough again</div>
             <div className="text-xs text-[var(--text-secondary)] mt-0.5">
-              Re-play the guided walkthrough of Import, Ledger, Receipt scanner and Insights.
+              A quick 60-second tour showing how to add a bank statement, review purchases, snap receipts, and read your weekly check-in.
             </div>
           </div>
           <Button
@@ -85,7 +85,7 @@ export default function Settings() {
             onClick={startOnboardingTour}
             data-testid="replay-tour-button"
           >
-            Replay tour
+            Show me again
           </Button>
         </div>
       </section>
@@ -107,7 +107,7 @@ export default function Settings() {
                   key={v}
                   onClick={() => update("theme", v)}
                   data-testid={`theme-${v}`}
-                  className={`px-3 h-9 flex items-center gap-2 border text-xs font-medium ${prefs.theme === v ? "border-[var(--primary)] bg-[var(--surface)] text-[var(--primary)]" : "border-[var(--border)]"}`}
+                  className={`px-3 h-9 flex items-center gap-2 border text-xs font-medium ${prefs.theme === v ? "border-[hsl(var(--primary))] bg-[var(--surface)] text-[hsl(var(--primary))]" : "border-[var(--border)]"}`}
                 >
                   <Icon size={14} weight="duotone" /> {label}
                 </button>

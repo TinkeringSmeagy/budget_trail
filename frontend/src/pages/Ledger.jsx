@@ -274,10 +274,10 @@ export default function Ledger() {
           </DropdownMenuTrigger>
           <DropdownMenuContent className="rounded-none">
             <DropdownMenuItem onClick={() => doExport("csv")} data-testid="export-csv">
-              <DownloadSimple size={14} className="mr-2" /> Transactions CSV {!isPro && <Crown size={12} className="ml-auto text-[var(--primary)]" />}
+              <DownloadSimple size={14} className="mr-2" /> Transactions CSV {!isPro && <Crown size={12} className="ml-auto text-[hsl(var(--primary))]" />}
             </DropdownMenuItem>
             <DropdownMenuItem onClick={() => doExport("pdf")} data-testid="export-pdf">
-              <DownloadSimple size={14} className="mr-2" /> P&amp;L Statement PDF {!isPro && <Crown size={12} className="ml-auto text-[var(--primary)]" />}
+              <DownloadSimple size={14} className="mr-2" /> P&amp;L Statement PDF {!isPro && <Crown size={12} className="ml-auto text-[hsl(var(--primary))]" />}
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem
@@ -287,7 +287,7 @@ export default function Ledger() {
               }}
               data-testid="email-pdf"
             >
-              <EnvelopeSimple size={14} className="mr-2" /> Email P&amp;L Report {!isPro && <Crown size={12} className="ml-auto text-[var(--primary)]" />}
+              <EnvelopeSimple size={14} className="mr-2" /> Email P&amp;L Report {!isPro && <Crown size={12} className="ml-auto text-[hsl(var(--primary))]" />}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -439,7 +439,7 @@ export default function Ledger() {
                   {r.receipt_id ? (
                     <button
                       onClick={() => openReceipt(r.receipt_id)}
-                      className="text-[var(--primary)] text-xs flex items-center gap-1 hover:underline"
+                      className="text-[hsl(var(--primary))] text-xs flex items-center gap-1 hover:underline"
                       data-testid={`view-receipt-${r.id}`}
                     >
                       <Paperclip size={14} /> View
@@ -456,7 +456,7 @@ export default function Ledger() {
                       />
                       <button
                         onClick={() => fileInputs.current[r.id]?.click()}
-                        className="text-xs text-[var(--text-secondary)] flex items-center gap-1 hover:text-[var(--primary)]"
+                        className="text-xs text-[var(--text-secondary)] flex items-center gap-1 hover:text-[hsl(var(--primary))]"
                         data-testid={`attach-receipt-${r.id}`}
                       >
                         <Paperclip size={14} /> Attach
@@ -532,7 +532,7 @@ export default function Ledger() {
                   {r.receipt_id ? (
                     <button
                       onClick={() => openReceipt(r.receipt_id)}
-                      className="text-xs text-[var(--primary)] flex items-center gap-1"
+                      className="text-xs text-[hsl(var(--primary))] flex items-center gap-1"
                     >
                       <Paperclip size={12} /> View receipt
                     </button>

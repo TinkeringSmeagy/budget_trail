@@ -9,15 +9,15 @@ import OnboardingTour, { useOnboardingTour } from "@/components/OnboardingTour";
 
 const NAV = [
   { to: "/dashboard", label: "Dashboard", icon: ChartLineUp, testid: "nav-dashboard" },
-  { to: "/insights",  label: "Insights",  icon: Lightbulb,   testid: "nav-insights" },
-  { to: "/ledger",    label: "Ledger",    icon: Receipt,     testid: "nav-ledger" },
+  { to: "/insights",  label: "Weekly check-in",  icon: Lightbulb,   testid: "nav-insights" },
+  { to: "/ledger",    label: "Transactions",    icon: Receipt,     testid: "nav-ledger" },
   { to: "/spending",  label: "Spending",  icon: ChartPie,    testid: "nav-spending" },
   { to: "/budgets",   label: "Budgets",   icon: Target,      testid: "nav-budgets" },
-  { to: "/recurring", label: "Recurring", icon: Repeat,      testid: "nav-recurring" },
-  { to: "/upload",    label: "Import CSV", icon: UploadSimple, testid: "nav-upload" },
+  { to: "/recurring", label: "Monthly bills", icon: Repeat,      testid: "nav-recurring" },
+  { to: "/upload",    label: "Add statement", icon: UploadSimple, testid: "nav-upload" },
   { to: "/labels",    label: "Labels",    icon: Tag,         testid: "nav-labels" },
   { to: "/rules",     label: "Rules",     icon: Funnel,      testid: "nav-rules" },
-  { to: "/contacts",  label: "Contacts",  icon: AddressBook, testid: "nav-contacts" },
+  { to: "/contacts",  label: "People",  icon: AddressBook, testid: "nav-contacts" },
   { to: "/reports",   label: "Reports",   icon: CalendarBlank, testid: "nav-reports" },
   { to: "/shares",    label: "Sharing",   icon: ShareNetwork, testid: "nav-shares" },
   { to: "/settings",  label: "Settings",  icon: Gear,        testid: "nav-settings" },
@@ -43,7 +43,7 @@ export default function Layout() {
       <div className="px-5 py-6 border-b border-[var(--border)] flex items-center justify-between">
         <div>
           <div className="flex items-center gap-2">
-            <Vault size={22} weight="duotone" className="text-[var(--primary)]" />
+            <Vault size={22} weight="duotone" className="text-[hsl(var(--primary))]" />
             <div className="font-display font-bold text-lg tracking-tight">Smeagy Ledger</div>
           </div>
           <div className="overline mt-1">Household Books</div>
@@ -97,14 +97,22 @@ export default function Layout() {
       )}
 
       {/* Main */}
-      <main className="flex-1 overflow-auto min-w-0">
+      <main id="main-content" className="flex-1 overflow-auto min-w-0">
+        {/* Skip-to-content link for keyboard users; visible only on focus */}
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:bg-[hsl(var(--primary))] focus:text-white focus:px-3 focus:py-2 focus:text-sm"
+          data-testid="skip-to-main"
+        >
+          Skip to main content
+        </a>
         {/* Mobile top bar */}
         <div className="md:hidden flex items-center gap-3 px-4 py-3 border-b border-[var(--border)] bg-[var(--surface)] sticky top-0 z-10">
           <button onClick={() => setMobileOpen(true)} data-testid="open-sidebar" aria-label="Open menu">
             <List size={22} />
           </button>
           <div className="flex items-center gap-2">
-            <Vault size={18} weight="duotone" className="text-[var(--primary)]" />
+            <Vault size={18} weight="duotone" className="text-[hsl(var(--primary))]" />
             <span className="font-display font-bold tracking-tight">Smeagy</span>
           </div>
         </div>

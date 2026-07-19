@@ -102,13 +102,13 @@ export default function Shares() {
       </p>
 
       {!isPro && (
-        <div className="border-l-4 border-[var(--primary)] bg-[var(--surface-tint)] p-4 mb-6 flex items-start gap-3" data-testid="pro-banner">
-          <Crown size={20} weight="duotone" className="text-[var(--primary)] mt-0.5" />
+        <div className="border-l-4 border-[hsl(var(--primary))] bg-[var(--surface-tint)] p-4 mb-6 flex items-start gap-3" data-testid="pro-banner">
+          <Crown size={20} weight="duotone" className="text-[hsl(var(--primary))] mt-0.5" />
           <div className="flex-1">
             <div className="font-medium text-sm">Shared dashboard is a Pro feature</div>
             <div className="text-xs text-[var(--text-secondary)]">Upgrade to share your data with your accountant securely.</div>
           </div>
-          <Button className="rounded-none bg-[var(--primary)] hover:bg-[var(--primary-hover)]" onClick={() => navigate("/billing")}>
+          <Button className="rounded-none bg-[hsl(var(--primary))] hover:bg-[var(--primary-hover)]" onClick={() => navigate("/billing")}>
             See plans
           </Button>
         </div>
@@ -133,7 +133,7 @@ export default function Shares() {
             </div>
           </div>
         </div>
-        <Button onClick={create} disabled={creating} className="mt-4 rounded-none bg-[var(--primary)] hover:bg-[var(--primary-hover)]" data-testid="create-share">
+        <Button onClick={create} disabled={creating} className="mt-4 rounded-none bg-[hsl(var(--primary))] hover:bg-[var(--primary-hover)]" data-testid="create-share">
           <Plus size={14} className="mr-1" /> {creating ? "Creating…" : "Create link"}
         </Button>
       </div>
@@ -160,7 +160,7 @@ export default function Shares() {
                 {s.pending_extensions > 0 && (
                   <button
                     onClick={() => openExtensions(s)}
-                    className="ml-auto text-xs text-[var(--primary)] underline"
+                    className="ml-auto text-xs text-[hsl(var(--primary))] underline"
                     data-testid={`pending-ext-${s.id}`}
                   >
                     {s.pending_extensions} extension request{s.pending_extensions > 1 ? "s" : ""} →

@@ -86,18 +86,18 @@ export default function Upload() {
 
       {/* Step indicator */}
       <div className="flex items-center gap-4 mb-8 text-xs overline">
-        <span className={step >= 1 ? "text-[var(--primary)]" : ""}>1 · Upload</span>
+        <span className={step >= 1 ? "text-[hsl(var(--primary))]" : ""}>1 · Upload</span>
         <ArrowRight size={12} />
-        <span className={step >= 2 ? "text-[var(--primary)]" : ""}>2 · Map columns</span>
+        <span className={step >= 2 ? "text-[hsl(var(--primary))]" : ""}>2 · Map columns</span>
         <ArrowRight size={12} />
-        <span className={step >= 3 ? "text-[var(--primary)]" : ""}>3 · Done</span>
+        <span className={step >= 3 ? "text-[hsl(var(--primary))]" : ""}>3 · Done</span>
       </div>
 
       {step === 1 && (
         <div
           onDragOver={(e) => e.preventDefault()}
           onDrop={(e) => { e.preventDefault(); handleFile(e.dataTransfer.files?.[0]); }}
-          className="border-2 border-dashed border-[var(--border)] p-12 text-center hover:border-[var(--primary)] transition-colors"
+          className="border-2 border-dashed border-[var(--border)] p-12 text-center hover:border-[hsl(var(--primary))] transition-colors"
           data-testid="upload-dropzone"
         >
           <UploadSimple size={36} weight="duotone" className="mx-auto text-[var(--text-secondary)]" />
@@ -112,7 +112,7 @@ export default function Upload() {
             data-testid="csv-file-input"
           />
           <Button
-            className="mt-4 rounded-none bg-[var(--primary)] hover:bg-[var(--primary-hover)]"
+            className="mt-4 rounded-none bg-[hsl(var(--primary))] hover:bg-[var(--primary-hover)]"
             onClick={() => fileRef.current?.click()}
             disabled={busy}
             data-testid="choose-file-button"
@@ -129,7 +129,7 @@ export default function Upload() {
         <div className="space-y-6">
           <div className="modern-card p-4">
             <div className="flex items-center gap-2">
-              <FileCsv size={20} weight="duotone" className="text-[var(--primary)]" />
+              <FileCsv size={20} weight="duotone" className="text-[hsl(var(--primary))]" />
               <div className="font-medium">{preview.filename}</div>
               <span className="overline ml-auto">{preview.columns.length} columns</span>
             </div>
@@ -212,7 +212,7 @@ export default function Upload() {
               Back
             </Button>
             <Button
-              className="rounded-none bg-[var(--primary)] hover:bg-[var(--primary-hover)]"
+              className="rounded-none bg-[hsl(var(--primary))] hover:bg-[var(--primary-hover)]"
               onClick={doImport}
               disabled={busy}
               data-testid="import-button"
@@ -261,7 +261,7 @@ export default function Upload() {
               <div className="space-y-1 text-xs">
                 {[
                   ["bank_mapped", "Matched your bank's category column", "var(--success)"],
-                  ["user_rule", "From your custom rules", "var(--primary)"],
+                  ["user_rule", "From your custom rules", "hsl(var(--primary))"],
                   ["history", "Inferred from past transactions", "var(--cat-asset)"],
                   ["mcc", "Matched MCC code", "var(--cat-fixed)"],
                   ["label_keyword", "Matched a label's keywords", "var(--cat-fixed)"],
@@ -286,7 +286,7 @@ export default function Upload() {
 
           <div className="mt-6 flex gap-3 justify-center">
             <Button variant="outline" className="rounded-none" onClick={() => { setStep(1); setFile(null); setPreview(null); setResult(null); }}>Import another</Button>
-            <Button className="rounded-none bg-[var(--primary)] hover:bg-[var(--primary-hover)]" onClick={() => navigate("/ledger")} data-testid="goto-ledger">
+            <Button className="rounded-none bg-[hsl(var(--primary))] hover:bg-[var(--primary-hover)]" onClick={() => navigate("/ledger")} data-testid="goto-ledger">
               Open ledger
             </Button>
           </div>

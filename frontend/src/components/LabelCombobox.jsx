@@ -118,7 +118,7 @@ export default function LabelCombobox({ value, bucket, onChange, size = "sm", te
           <CommandList className="max-h-72">
             <CommandEmpty>
               No label found.{" "}
-              <a href="/labels" className="text-[var(--primary)] underline">Create one →</a>
+              <a href="/labels" className="text-[hsl(var(--primary))] underline">Create one →</a>
             </CommandEmpty>
             {grouped.map((g) => (
               g.items.length > 0 && (
@@ -134,7 +134,7 @@ export default function LabelCombobox({ value, bucket, onChange, size = "sm", te
                         {BUCKET_LABEL[l.bucket]}
                       </span>
                       <span className="flex-1">{l.name}</span>
-                      {value === l.name && <Check size={12} className="text-[var(--primary)]" />}
+                      {value === l.name && <Check size={12} className="text-[hsl(var(--primary))]" />}
                     </CommandItem>
                   ))}
                 </CommandGroup>

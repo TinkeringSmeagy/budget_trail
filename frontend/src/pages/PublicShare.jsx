@@ -49,7 +49,7 @@ export default function PublicShare() {
     <div className="min-h-screen bg-[var(--bg)]">
       <header className="border-b border-[var(--border)] px-4 sm:px-6 py-4 bg-[var(--surface)]">
         <div className="flex items-center gap-3 max-w-[1400px] mx-auto flex-wrap">
-          <Vault size={22} weight="duotone" className="text-[var(--primary)]" />
+          <Vault size={22} weight="duotone" className="text-[hsl(var(--primary))]" />
           <div>
             <div className="font-display font-bold tracking-tight">Smeagy Ledger</div>
             <div className="text-xs text-[var(--text-secondary)]">Shared by {info.owner_name} · {info.name}</div>
@@ -78,7 +78,7 @@ export default function PublicShare() {
               onClick={() => setTab(id)}
               data-testid={`tab-${id}`}
               className={`px-4 py-3 text-sm font-medium border-b-2 transition-colors flex items-center gap-2 whitespace-nowrap ${
-                tab === id ? "border-[var(--primary)] text-[var(--primary)]" : "border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                tab === id ? "border-[hsl(var(--primary))] text-[hsl(var(--primary))]" : "border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
               }`}
             >
               <Icon size={14} /> {label}
@@ -222,7 +222,7 @@ function ExpiredView({ token, info, onRequestExt }) {
         <p className="text-sm text-[var(--text-secondary)] mb-5">
           You can request an extension. The owner will review your justification and approve or reject it.
         </p>
-        <Button className="rounded-none bg-[var(--primary)] hover:bg-[var(--primary-hover)]" onClick={() => setOpen(true)}>
+        <Button className="rounded-none bg-[hsl(var(--primary))] hover:bg-[var(--primary-hover)]" onClick={() => setOpen(true)}>
           Request extension
         </Button>
       </div>
@@ -293,11 +293,11 @@ function ExtensionDialog({ token, open, onOpenChange }) {
                 value={justification}
                 onChange={(e) => setJustification(e.target.value)}
                 placeholder="e.g., I'm still finalizing your Q1 tax filing and need access through April 15."
-                className="w-full text-sm p-2 border border-[var(--border)] rounded-none focus:outline-none focus:ring-1 focus:ring-[var(--primary)]"
+                className="w-full text-sm p-2 border border-[var(--border)] rounded-none focus:outline-none focus:ring-1 focus:ring-[hsl(var(--primary))]"
                 data-testid="ext-justification"
               />
             </div>
-            <Button onClick={submit} disabled={busy} className="rounded-none bg-[var(--primary)] hover:bg-[var(--primary-hover)] w-full" data-testid="ext-submit">
+            <Button onClick={submit} disabled={busy} className="rounded-none bg-[hsl(var(--primary))] hover:bg-[var(--primary-hover)] w-full" data-testid="ext-submit">
               {busy ? "Sending…" : "Send request"}
             </Button>
           </div>
