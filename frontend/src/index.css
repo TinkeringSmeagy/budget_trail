@@ -35,12 +35,22 @@
     --ring: 222 60% 28%;
     --radius: 0.5rem;
 
-    /* category accents */
-    --cat-revenue:        142 71% 32%;
-    --cat-fixed:          221 39% 46%;
-    --cat-discretionary:   24 95% 44%;
-    --cat-asset:          200 98% 39%;
-    --cat-uncategorized:  240 4% 60%;
+    /* category accents (one HSL per bucket, used by chips + charts) */
+    --cat-income:        142 71% 32%;
+    --cat-essentials:    221 39% 46%;
+    --cat-lifestyle:      24 95% 44%;
+    --cat-debt:            0 75% 50%;
+    --cat-savings:       200 98% 39%;
+    --cat-taxes:         275 65% 45%;
+    --cat-business:       38 92% 50%;
+    --cat-transfers:     220 13% 46%;
+    --cat-uncategorized: 240 4% 60%;
+
+    /* Legacy aliases (kept for any straggling refs while we migrate) */
+    --cat-revenue:        var(--cat-income);
+    --cat-fixed:          var(--cat-essentials);
+    --cat-discretionary:  var(--cat-lifestyle);
+    --cat-asset:          var(--cat-savings);
 
     /* Aliases for legacy components (no rewrite needed) */
     --bg: hsl(var(--background));
@@ -82,11 +92,19 @@
     --input: 240 4% 18%;
     --ring: 232 91% 70%;
 
-    --cat-revenue:        142 71% 50%;
-    --cat-fixed:          215 30% 70%;
-    --cat-discretionary:   24 95% 60%;
-    --cat-asset:          200 98% 56%;
-    --cat-uncategorized:  240 5% 56%;
+    --cat-income:        142 71% 50%;
+    --cat-essentials:    215 30% 70%;
+    --cat-lifestyle:      24 95% 60%;
+    --cat-debt:            0 70% 60%;
+    --cat-savings:       200 98% 56%;
+    --cat-taxes:         275 60% 70%;
+    --cat-business:       38 92% 60%;
+    --cat-transfers:     220 13% 62%;
+    --cat-uncategorized: 240 5% 56%;
+    --cat-revenue:        var(--cat-income);
+    --cat-fixed:          var(--cat-essentials);
+    --cat-discretionary:  var(--cat-lifestyle);
+    --cat-asset:          var(--cat-savings);
 
     --surface-tint: hsl(232 60% 12%);
     --text-muted: hsl(240 5% 50%);
@@ -278,6 +296,14 @@ body {
   border: 1px solid transparent;
   line-height: 1;
 }
+.chip-income        { background: hsl(var(--cat-income) / 0.12);       color: hsl(var(--cat-income));       border-color: hsl(var(--cat-income) / 0.30); }
+.chip-essentials    { background: hsl(var(--cat-essentials) / 0.14);   color: hsl(var(--cat-essentials));   border-color: hsl(var(--cat-essentials) / 0.32); }
+.chip-lifestyle     { background: hsl(var(--cat-lifestyle) / 0.13);    color: hsl(var(--cat-lifestyle));    border-color: hsl(var(--cat-lifestyle) / 0.30); }
+.chip-debt_service  { background: hsl(var(--cat-debt) / 0.13);         color: hsl(var(--cat-debt));         border-color: hsl(var(--cat-debt) / 0.30); }
+.chip-savings_investments { background: hsl(var(--cat-savings) / 0.13); color: hsl(var(--cat-savings));     border-color: hsl(var(--cat-savings) / 0.30); }
+.chip-taxes         { background: hsl(var(--cat-taxes) / 0.13);        color: hsl(var(--cat-taxes));        border-color: hsl(var(--cat-taxes) / 0.30); }
+.chip-business      { background: hsl(var(--cat-business) / 0.13);     color: hsl(var(--cat-business));     border-color: hsl(var(--cat-business) / 0.30); }
+.chip-transfers     { background: hsl(var(--cat-transfers) / 0.13);    color: hsl(var(--cat-transfers));    border-color: hsl(var(--cat-transfers) / 0.30); }
 .chip-revenue       { background: hsl(var(--cat-revenue) / 0.12);       color: hsl(var(--cat-revenue));       border-color: hsl(var(--cat-revenue) / 0.30); }
 .chip-fixed_cost    { background: hsl(var(--cat-fixed) / 0.14);         color: hsl(var(--cat-fixed));         border-color: hsl(var(--cat-fixed) / 0.32); }
 .chip-discretionary { background: hsl(var(--cat-discretionary) / 0.13); color: hsl(var(--cat-discretionary)); border-color: hsl(var(--cat-discretionary) / 0.30); }

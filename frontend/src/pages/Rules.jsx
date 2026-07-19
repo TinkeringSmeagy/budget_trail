@@ -6,10 +6,11 @@ import {
   Select, SelectTrigger, SelectValue, SelectContent, SelectItem,
 } from "@/components/ui/select";
 import { toast } from "sonner";
+import { BUCKETS, BUCKET_LABEL } from "@/lib/buckets";
 import { Plus, Trash, Sparkle, Tag } from "@phosphor-icons/react";
 import { CategoryChip } from "@/components/CategoryChip";
 
-const BUCKETS = ["revenue", "fixed_cost", "discretionary", "asset"];
+const BUCKETS_FORM = BUCKETS.filter((b) => b !== "uncategorized");
 
 export default function Rules() {
   const [rules, setRules] = useState([]);
@@ -28,7 +29,7 @@ export default function Rules() {
       setRules(r.data);
       setLabels(l.data);
       if (!target && l.data.length > 0) {
-        const def = l.data.find((x) => x.bucket === "discretionary") || l.data[0];
+        const def = l.data.find((x) => x.bucket === "lifestyle") || l.data[0];
         setTarget(`label:${def.name}`);
       }
     } finally { setLoading(false); }
@@ -96,7 +97,7 @@ export default function Rules() {
   };
 
   // Group labels by bucket for select
-  const labelsByBucket = BUCKETS.map((b) => ({
+  const labelsByBucket = BUCKETS_FORM.map((b) => ({
     bucket: b,
     items: labels.filter((l) => l.bucket === b).sort((a, c) => a.name.localeCompare(c.name)),
   }));
@@ -144,8 +145,8 @@ export default function Rules() {
                   )
                 ))}
                 <div className="px-2 py-1 overline text-[10px] text-[var(--text-secondary)] border-t border-[var(--border)] mt-1 pt-2">Buckets only</div>
-                {BUCKETS.map((b) => (
-                  <SelectItem key={b} value={`bucket:${b}`}>{b.replace("_", " ")}</SelectItem>
+                {BUCKETS_FORM.map((b) => (
+                  <SelectItem key={b} value={`bucket:${b}`}>{BUCKET_LABEL[b] || b}</SelectItem>
                 ))}
               </SelectContent>
             </Select>

@@ -25,7 +25,8 @@ def attach_db(db):
     _db = db
 
 
-BUCKETS = ["revenue", "fixed_cost", "discretionary", "asset", "uncategorized"]
+BUCKETS = ["income", "essentials", "lifestyle", "debt_service",
+           "savings_investments", "taxes", "business", "transfers", "uncategorized"]
 
 
 class BudgetIn(BaseModel):

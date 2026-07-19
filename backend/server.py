@@ -46,6 +46,7 @@ import budgets as budgets_module
 import recurring as recurring_module
 import jobs as jobs_module
 import insights as insights_module
+import receipt_scanner as receipt_scanner_module
 from encryption import encrypt_str, decrypt_str, encrypt_float, decrypt_float
 from storage import init_storage, put_object, get_object, APP_NAME
 from categorize import CATEGORIES
@@ -137,6 +138,7 @@ budgets_module.attach_db(db)
 recurring_module.attach_db(db)
 jobs_module.attach_db(db)
 insights_module.attach_db(db)
+receipt_scanner_module.attach_db(db)
 
 app = FastAPI(title="Smeagy Ledger")
 api = APIRouter(prefix="/api")
@@ -413,6 +415,76 @@ async def list_transactions(
     return {"items": items, "count": len(items)}
 
 
+# -------- Manual transaction creation (from receipt scan or free entry) --------
+class TxnCreate(BaseModel):
+    date: str  # ISO YYYY-MM-DD
+    description: str
+    amount: float
+    label: Optional[str] = None
+    category: Optional[str] = None
+    comment: Optional[str] = None
+
+
+@api.post("/transactions")
+async def create_transaction(body: TxnCreate, user=Depends(get_user)):
+    desc = (body.description or "").strip()
+    if not desc:
+        raise HTTPException(400, "Description required")
+    date_iso = _parse_date(body.date)
+    if not date_iso:
+        raise HTTPException(400, "Invalid date")
+    label_name = (body.label or "").strip() or None
+    bucket = body.category
+    if label_name:
+        lbl = await db.user_labels.find_one(
+            {"user_id": user["user_id"], "name": re.compile(f"^{re.escape(label_name)}$", re.IGNORECASE)},
+            {"_id": 0},
+        )
+        if not lbl:
+            raise HTTPException(400, f"Unknown label: {label_name}")
+        label_name = lbl["name"]
+        if not bucket:
+            bucket = lbl["bucket"]
+    if not bucket:
+        # No label → derive bucket via suggest_label
+        await labels_module.ensure_seeded(user["user_id"])
+        user_labels = await db.user_labels.find(
+            {"user_id": user["user_id"]}, {"_id": 0}
+        ).to_list(length=500)
+        sugg = await labels_module.suggest_label(
+            user_id=user["user_id"],
+            description=desc,
+            amount=body.amount,
+            user_rules=[],
+            user_labels=user_labels,
+        )
+        bucket = sugg["bucket"]
+        if not label_name:
+            label_name = sugg["label"]
+    if bucket not in CATEGORIES:
+        bucket = "uncategorized"
+    fp = _fingerprint(user["user_id"], date_iso, desc, body.amount)
+    doc = {
+        "id": str(uuid.uuid4()),
+        "user_id": user["user_id"],
+        "date": date_iso,
+        "fingerprint": fp,
+        "description_enc": encrypt_str(desc),
+        "desc_norm": _norm_desc(desc),
+        "amount_enc": encrypt_float(body.amount),
+        "category": bucket,
+        "label": label_name,
+        "mcc": None,
+        "bank_category_raw": None,
+        "comment_enc": encrypt_str(body.comment) if body.comment else None,
+        "receipt_id": None,
+        "source_file": "manual",
+        "created_at": datetime.now(timezone.utc).isoformat(),
+    }
+    await db.transactions.insert_one(doc)
+    return _txn_to_public(doc)
+
+
 @api.patch("/transactions/{txn_id}")
 async def update_txn(txn_id: str, body: TxnUpdate, user=Depends(get_user)):
     update = {}
@@ -629,36 +701,34 @@ async def pl_summary(
     totals = {c: 0.0 for c in CATEGORIES}
     monthly: dict[str, dict] = {}
     count = 0
+    EXPENSE = {"essentials", "lifestyle", "debt_service", "taxes", "business"}
     for doc in rows:
         amt = decrypt_float(doc.get("amount_enc")) or 0.0
         cat = doc.get("category", "uncategorized")
-        # Treat amounts as: revenue uses |amt|, expenses sum |amt|, assets sum |amt|
         absv = abs(amt)
-        if cat == "revenue":
-            totals["revenue"] += absv
-        elif cat in ("fixed_cost", "discretionary"):
+        if cat in totals:
             totals[cat] += absv
-        elif cat == "asset":
-            totals["asset"] += absv
         else:
             totals["uncategorized"] += absv
 
         ym = (doc.get("date") or "")[:7]
         if ym:
             m = monthly.setdefault(ym, {c: 0.0 for c in CATEGORIES})
-            if cat == "revenue":
-                m["revenue"] += absv
-            elif cat in ("fixed_cost", "discretionary", "asset", "uncategorized"):
+            if cat in m:
                 m[cat] += absv
+            else:
+                m["uncategorized"] += absv
         count += 1
 
-    net = totals["revenue"] - totals["fixed_cost"] - totals["discretionary"]
-    monthly_sorted = [{"month": k, **v, "net": v["revenue"] - v["fixed_cost"] - v["discretionary"]}
-                      for k, v in sorted(monthly.items())]
+    def _net(t):
+        return t["income"] - sum(t.get(k, 0) for k in EXPENSE)
+
+    net = _net(totals)
+    monthly_sorted = [{"month": k, **v, "net": _net(v)} for k, v in sorted(monthly.items())]
     return {
         "totals": totals,
         "net_income": net,
-        "savings_rate": (net / totals["revenue"]) if totals["revenue"] > 0 else 0,
+        "savings_rate": (net / totals["income"]) if totals["income"] > 0 else 0,
         "monthly": monthly_sorted,
         "transaction_count": count,
     }
@@ -681,6 +751,7 @@ app.include_router(budgets_module.router)
 app.include_router(recurring_module.router)
 app.include_router(jobs_module.router)
 app.include_router(insights_module.router)
+app.include_router(receipt_scanner_module.router)
 app.include_router(api)
 
 app.add_middleware(
@@ -718,6 +789,12 @@ async def startup():
     await db.shares.create_index("token", unique=True)
     await db.shares.create_index([("user_id", 1), ("created_at", -1)])
     await db.share_extensions.create_index([("share_id", 1), ("status", 1)])
+    # Run idempotent data migrations
+    try:
+        import migrations as migrations_module
+        await migrations_module.run_all(db)
+    except Exception as e:
+        logger.warning(f"Migrations failed: {e}")
     # Start daily report scheduler
     try:
         reports_module.start_scheduler()

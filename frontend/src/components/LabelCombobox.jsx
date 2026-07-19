@@ -6,13 +6,7 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { CaretDown, X, Check } from "@phosphor-icons/react";
 
-const BUCKET_LABEL = {
-  revenue: "Revenue",
-  fixed_cost: "Fixed",
-  discretionary: "Discretionary",
-  asset: "Asset",
-  uncategorized: "Uncategorized",
-};
+import { BUCKET_LABEL } from "@/lib/buckets";
 
 let _cache = null;
 let _cacheTime = 0;
@@ -51,7 +45,7 @@ export default function LabelCombobox({ value, bucket, onChange, size = "sm", te
   }, []);
 
   const grouped = useMemo(() => {
-    const buckets = ["revenue", "fixed_cost", "discretionary", "asset"];
+    const buckets = ["income", "essentials", "lifestyle", "debt_service", "savings_investments", "taxes", "business", "transfers"];
     return buckets.map((b) => ({
       bucket: b,
       items: labels

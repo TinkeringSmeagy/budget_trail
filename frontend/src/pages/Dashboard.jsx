@@ -78,9 +78,12 @@ export default function Dashboard() {
   const t = pl?.totals || {};
   const monthly = pl?.monthly || [];
   const pieData = [
-    { name: "Fixed", value: t.fixed_cost || 0, color: "hsl(var(--cat-fixed))" },
-    { name: "Discretionary", value: t.discretionary || 0, color: "hsl(var(--cat-discretionary))" },
-    { name: "Assets", value: t.asset || 0, color: "hsl(var(--cat-asset))" },
+    { name: "Essentials", value: t.essentials || 0, color: "hsl(var(--cat-essentials))" },
+    { name: "Lifestyle", value: t.lifestyle || 0, color: "hsl(var(--cat-lifestyle))" },
+    { name: "Debt Service", value: t.debt_service || 0, color: "hsl(var(--cat-debt))" },
+    { name: "Taxes", value: t.taxes || 0, color: "hsl(var(--cat-taxes))" },
+    { name: "Business", value: t.business || 0, color: "hsl(var(--cat-business))" },
+    { name: "Savings & Investments", value: t.savings_investments || 0, color: "hsl(var(--cat-savings))" },
     { name: "Uncategorized", value: t.uncategorized || 0, color: "hsl(var(--cat-uncategorized))" },
   ].filter((d) => d.value > 0);
 
@@ -138,10 +141,10 @@ export default function Dashboard() {
 
       {/* KPIs */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        <Kpi label="Revenue" value={fmt(t.revenue)} sub="Inflows" icon={ArrowUp} accent="text-[var(--success)]" />
-        <Kpi label="Fixed Costs" value={fmt(t.fixed_cost)} sub="Rent · utilities · subscriptions" icon={Bank} accent="text-[hsl(var(--cat-fixed))]" />
-        <Kpi label="Discretionary" value={fmt(t.discretionary)} sub="Lifestyle · variable" icon={ShoppingBag} accent="text-[var(--warning)]" />
-        <Kpi label="Assets" value={fmt(t.asset)} sub="Invested or stored" icon={Buildings} accent="text-[hsl(var(--cat-asset))]" />
+        <Kpi label="Income" value={fmt(t.income)} sub="Wages · business · investment" icon={ArrowUp} accent="text-[var(--success)]" />
+        <Kpi label="Essentials" value={fmt(t.essentials)} sub="Housing · food · healthcare" icon={Bank} accent="text-[hsl(var(--cat-essentials))]" />
+        <Kpi label="Lifestyle" value={fmt(t.lifestyle)} sub="Dining · entertainment · travel" icon={ShoppingBag} accent="text-[var(--warning)]" />
+        <Kpi label="Savings & Investments" value={fmt(t.savings_investments)} sub="Long-term wealth" icon={Buildings} accent="text-[hsl(var(--cat-savings))]" />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6 mt-4 sm:mt-6">
@@ -169,9 +172,10 @@ export default function Dashboard() {
                 <YAxis stroke="hsl(var(--muted-foreground))" fontSize={11} tickFormatter={(v) => `$${(v/1000).toFixed(0)}k`} />
                 <Tooltip formatter={(v) => fmt(v)} contentStyle={{ borderRadius: 0, fontSize: 12 }} />
                 <Legend wrapperStyle={{ fontSize: 11 }} />
-                <Bar dataKey="revenue" name="Revenue" fill="hsl(var(--cat-revenue))" />
-                <Bar dataKey="fixed_cost" name="Fixed" fill="hsl(var(--cat-fixed))" />
-                <Bar dataKey="discretionary" name="Discretionary" fill="hsl(var(--cat-discretionary))" />
+                <Bar dataKey="income" name="Income" fill="hsl(var(--cat-income))" />
+                <Bar dataKey="essentials" name="Essentials" fill="hsl(var(--cat-essentials))" />
+                <Bar dataKey="lifestyle" name="Lifestyle" fill="hsl(var(--cat-lifestyle))" />
+                <Bar dataKey="debt_service" name="Debt" fill="hsl(var(--cat-debt))" />
               </BarChart>
             </ResponsiveContainer>
           ) : (
@@ -223,11 +227,15 @@ export default function Dashboard() {
             </tr>
           </thead>
           <tbody>
-            <tr><td>Total Revenue</td><td className="text-right font-mono-num num-positive">{fmt(t.revenue)}</td><td><CategoryChip cat="revenue" /></td></tr>
-            <tr><td>Fixed Operating Costs</td><td className="text-right font-mono-num num-negative">({fmt(t.fixed_cost)})</td><td><CategoryChip cat="fixed_cost" /></td></tr>
-            <tr><td>Discretionary Spending</td><td className="text-right font-mono-num num-negative">({fmt(t.discretionary)})</td><td><CategoryChip cat="discretionary" /></td></tr>
+            <tr><td>Income</td><td className="text-right font-mono-num num-positive">{fmt(t.income)}</td><td><CategoryChip cat="income" /></td></tr>
+            <tr><td>Essentials</td><td className="text-right font-mono-num num-negative">({fmt(t.essentials)})</td><td><CategoryChip cat="essentials" /></td></tr>
+            <tr><td>Lifestyle</td><td className="text-right font-mono-num num-negative">({fmt(t.lifestyle)})</td><td><CategoryChip cat="lifestyle" /></td></tr>
+            <tr><td>Debt Service</td><td className="text-right font-mono-num num-negative">({fmt(t.debt_service || 0)})</td><td><CategoryChip cat="debt_service" /></td></tr>
+            <tr><td>Taxes</td><td className="text-right font-mono-num num-negative">({fmt(t.taxes || 0)})</td><td><CategoryChip cat="taxes" /></td></tr>
+            <tr><td>Business Expenses</td><td className="text-right font-mono-num num-negative">({fmt(t.business || 0)})</td><td><CategoryChip cat="business" /></td></tr>
             <tr><td className="font-semibold">Net Income</td><td className={`text-right font-mono-num font-semibold ${pl?.net_income >= 0 ? "num-positive" : "num-negative"}`}>{fmt(pl?.net_income)}</td><td></td></tr>
-            <tr><td>Asset Allocations</td><td className="text-right font-mono-num">{fmt(t.asset)}</td><td><CategoryChip cat="asset" /></td></tr>
+            <tr><td>Savings & Investments</td><td className="text-right font-mono-num">{fmt(t.savings_investments)}</td><td><CategoryChip cat="savings_investments" /></td></tr>
+            <tr><td className="text-[var(--text-secondary)]">Transfers</td><td className="text-right font-mono-num text-[var(--text-secondary)]">{fmt(t.transfers || 0)}</td><td><CategoryChip cat="transfers" /></td></tr>
             <tr><td className="text-[var(--text-secondary)]">Uncategorized</td><td className="text-right font-mono-num text-[var(--text-secondary)]">{fmt(t.uncategorized)}</td><td><CategoryChip cat="uncategorized" /></td></tr>
           </tbody>
         </table>

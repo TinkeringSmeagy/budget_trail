@@ -332,12 +332,15 @@ async def share_pl(
         if ym:
             m = monthly.setdefault(ym, {c: 0.0 for c in CATEGORIES})
             m[cat if cat in totals else "uncategorized"] += absv
-    net = totals["revenue"] - totals["fixed_cost"] - totals["discretionary"]
+    EXPENSE = {"essentials", "lifestyle", "debt_service", "taxes", "business"}
+    def _net(t):
+        return t["income"] - sum(t.get(k, 0) for k in EXPENSE)
+    net = _net(totals)
     return {
         "totals": totals,
         "net_income": net,
-        "savings_rate": (net / totals["revenue"]) if totals["revenue"] > 0 else 0,
-        "monthly": [{"month": k, **v, "net": v["revenue"] - v["fixed_cost"] - v["discretionary"]}
+        "savings_rate": (net / totals["income"]) if totals["income"] > 0 else 0,
+        "monthly": [{"month": k, **v, "net": _net(v)}
                     for k, v in sorted(monthly.items())],
         "transaction_count": len(rows),
     }

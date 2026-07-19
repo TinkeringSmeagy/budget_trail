@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import api from "@/lib/api";
 import { CategoryChip } from "@/components/CategoryChip";
 import LabelCombobox, { fetchLabels } from "@/components/LabelCombobox";
+import ReceiptScanDialog from "@/components/ReceiptScanDialog";
 import { useAuth } from "@/context/AuthContext";
 import EmailReportDialog from "@/components/EmailReportDialog";
 import {
@@ -21,10 +22,12 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { toast } from "sonner";
 import {
-  Paperclip, MagnifyingGlass, Trash, DownloadSimple, Lock, Crown, EnvelopeSimple,
+  Paperclip, MagnifyingGlass, Trash, DownloadSimple, Lock, Crown, EnvelopeSimple, Camera,
 } from "@phosphor-icons/react";
 
-const CATS = ["revenue", "fixed_cost", "discretionary", "asset", "uncategorized"];
+import { BUCKETS, BUCKET_LABEL } from "@/lib/buckets";
+
+const CATS = BUCKETS;
 
 const fmt = (n) =>
   new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(n || 0);
@@ -44,6 +47,7 @@ export default function Ledger() {
   // Delete confirm state
   const [delTxn, setDelTxn] = useState(null); // single-row delete target
   const [delBulkOpen, setDelBulkOpen] = useState(false);
+  const [scanOpen, setScanOpen] = useState(false);
   const fileInputs = useRef({});
 
   useEffect(() => {
@@ -252,7 +256,16 @@ export default function Ledger() {
           <div className="overline">Transactions</div>
           <h1 className="font-display font-bold text-3xl sm:text-4xl tracking-tight leading-none mt-2">Ledger</h1>
         </div>
-        <DropdownMenu>
+        <div className="flex gap-2">
+          <Button
+            variant="outline"
+            className="rounded-md"
+            onClick={() => setScanOpen(true)}
+            data-testid="scan-receipt-btn"
+          >
+            <Camera size={14} className="mr-2" /> Scan receipt
+          </Button>
+          <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="outline" className="rounded-none" data-testid="export-menu">
               <DownloadSimple size={14} className="mr-2" /> Export
@@ -278,6 +291,7 @@ export default function Ledger() {
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
+        </div>
       </div>
 
       {/* Bulk action bar */}
@@ -303,7 +317,7 @@ export default function Ledger() {
               <SelectValue placeholder="Set bucket…" />
             </SelectTrigger>
             <SelectContent>
-              {CATS.map((c) => <SelectItem key={c} value={c}>{c.replace("_", " ")}</SelectItem>)}
+              {CATS.map((c) => <SelectItem key={c} value={c}>{BUCKET_LABEL[c] || c}</SelectItem>)}
             </SelectContent>
           </Select>
           <Button
@@ -339,7 +353,7 @@ export default function Ledger() {
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All buckets</SelectItem>
-            {CATS.map((c) => <SelectItem key={c} value={c}>{c.replace("_", " ")}</SelectItem>)}
+            {CATS.map((c) => <SelectItem key={c} value={c}>{BUCKET_LABEL[c] || c}</SelectItem>)}
           </SelectContent>
         </Select>
         <Button variant="outline" className="rounded-none" onClick={load} data-testid="ledger-refresh">Refresh</Button>
@@ -406,7 +420,7 @@ export default function Ledger() {
                       <CategoryChip cat={r.category} />
                     </SelectTrigger>
                     <SelectContent>
-                      {CATS.map((c) => <SelectItem key={c} value={c}>{c.replace("_", " ")}</SelectItem>)}
+                      {CATS.map((c) => <SelectItem key={c} value={c}>{BUCKET_LABEL[c] || c}</SelectItem>)}
                     </SelectContent>
                   </Select>
                 </td>
@@ -512,7 +526,7 @@ export default function Ledger() {
                       <CategoryChip cat={r.category} />
                     </SelectTrigger>
                     <SelectContent>
-                      {CATS.map((c) => <SelectItem key={c} value={c}>{c.replace("_", " ")}</SelectItem>)}
+                      {CATS.map((c) => <SelectItem key={c} value={c}>{BUCKET_LABEL[c] || c}</SelectItem>)}
                     </SelectContent>
                   </Select>
                   {r.receipt_id ? (
@@ -626,6 +640,13 @@ export default function Ledger() {
         open={emailOpen}
         onOpenChange={setEmailOpen}
         userEmail={user?.email}
+      />
+
+      <ReceiptScanDialog
+        open={scanOpen}
+        onOpenChange={setScanOpen}
+        allLabels={allLabels}
+        onCreated={() => load()}
       />
     </div>
   );

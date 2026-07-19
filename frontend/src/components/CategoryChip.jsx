@@ -1,11 +1,6 @@
-const LABELS = {
-  revenue: "Revenue",
-  fixed_cost: "Fixed Cost",
-  discretionary: "Discretionary",
-  asset: "Asset",
-  uncategorized: "Uncategorized",
-};
+import { BUCKET_LABEL } from "@/lib/buckets";
 
-export function CategoryChip({ cat }) {
-  return <span className={`chip chip-${cat}`}>{LABELS[cat] || cat}</span>;
+export function CategoryChip({ cat, className = "" }) {
+  const label = BUCKET_LABEL[cat] || cat;
+  return <span className={`chip chip-${cat} ${className}`}>{label}</span>;
 }

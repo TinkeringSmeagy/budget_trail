@@ -154,9 +154,9 @@ export default function Shares() {
             <div key={s.id} className="modern-card p-4" data-testid={`share-${s.id}`}>
               <div className="flex flex-wrap items-center gap-2 mb-2">
                 <div className="font-medium text-sm">{s.name}</div>
-                {active && <span className="chip chip-revenue">Active</span>}
+                {active && <span className="chip chip-income">Active</span>}
                 {expired && <span className="chip chip-uncategorized">Expired</span>}
-                {s.revoked && <span className="chip chip-discretionary">Revoked</span>}
+                {s.revoked && <span className="chip chip-debt_service">Revoked</span>}
                 {s.pending_extensions > 0 && (
                   <button
                     onClick={() => openExtensions(s)}
@@ -215,7 +215,7 @@ export default function Shares() {
                 <div key={e.id} className="modern-card p-3" data-testid={`ext-${e.id}`}>
                   <div className="flex items-center gap-2 mb-1">
                     <span className="text-sm font-medium">+{e.requested_days} days</span>
-                    <span className={`chip ${e.status === "pending" ? "chip-uncategorized" : e.status === "approved" ? "chip-revenue" : "chip-discretionary"}`}>
+                    <span className={`chip ${e.status === "pending" ? "chip-uncategorized" : e.status === "approved" ? "chip-income" : "chip-debt_service"}`}>
                       {e.status}
                     </span>
                     <span className="text-xs text-[var(--text-secondary)] ml-auto">

@@ -19,10 +19,15 @@ import { Plus, Trash, Target, Warning } from "@phosphor-icons/react";
 const fmt = (n) =>
   new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(n || 0);
 
+import { BUCKET_LABEL } from "@/lib/buckets";
+
 const BUCKETS = [
-  { value: "fixed_cost", label: "Fixed cost" },
-  { value: "discretionary", label: "Discretionary" },
-  { value: "asset", label: "Asset" },
+  { value: "essentials", label: "Essentials" },
+  { value: "lifestyle", label: "Lifestyle" },
+  { value: "debt_service", label: "Debt Service" },
+  { value: "savings_investments", label: "Savings & Investments" },
+  { value: "taxes", label: "Taxes" },
+  { value: "business", label: "Business" },
 ];
 
 export default function Budgets() {
@@ -75,9 +80,9 @@ export default function Budgets() {
     setConfirmDel(null);
   };
 
-  // Eligible labels (expense buckets only for now)
+  // Eligible labels (all expense buckets)
   const expenseLabels = labels.filter((l) =>
-    ["fixed_cost", "discretionary", "asset"].includes(l.bucket)
+    ["essentials", "lifestyle", "debt_service", "taxes", "business"].includes(l.bucket)
   );
 
   const period = budgets[0]?.period_label;
@@ -145,7 +150,7 @@ export default function Budgets() {
                   {b.scope_type === "label" ? "Label" : "Bucket"}
                 </span>
                 {b.over_budget && (
-                  <span className="chip chip-discretionary inline-flex items-center gap-1" style={{ color: "var(--danger)" }}>
+                  <span className="chip chip-debt_service inline-flex items-center gap-1" style={{ color: "var(--danger)" }}>
                     <Warning size={11} /> Over budget
                   </span>
                 )}

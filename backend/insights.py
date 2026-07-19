@@ -84,16 +84,16 @@ async def _txns_in_range(user_id: str, start: str, end: str) -> list[dict]:
 
 def _totals(txns: list[dict]) -> dict:
     rev = sum(t["amount"] for t in txns if t["amount"] > 0)
-    spend = sum(-t["amount"] for t in txns if t["amount"] < 0 and t["category"] in ("fixed_cost", "discretionary"))
-    asset = sum(-t["amount"] for t in txns if t["amount"] < 0 and t["category"] == "asset")
-    net = rev - spend - asset
+    spend = sum(-t["amount"] for t in txns if t["amount"] < 0 and t["category"] in ("essentials", "lifestyle", "debt_service", "taxes", "business"))
+    asset = sum(-t["amount"] for t in txns if t["amount"] < 0 and t["category"] == "savings_investments")
+    net = rev - spend
     return {"revenue": round(rev, 2), "spend": round(spend, 2), "asset": round(asset, 2), "net": round(net, 2)}
 
 
 def _by_label(txns: list[dict]) -> dict:
     out: dict[str, float] = defaultdict(float)
     for t in txns:
-        if t["amount"] < 0 and t["category"] in ("fixed_cost", "discretionary"):
+        if t["amount"] < 0 and t["category"] in ("essentials", "lifestyle", "debt_service", "taxes", "business"):
             label = t["label"] or f"({t['category']})"
             out[label] += -t["amount"]
     return {k: round(v, 2) for k, v in sorted(out.items(), key=lambda x: -x[1])}
@@ -117,7 +117,7 @@ async def _detect_anomalies(user_id: str, txns: list[dict], prior_history_start:
     ).to_list(length=200000)
     for h in history:
         amt = decrypt_float(h.get("amount_enc")) or 0.0
-        if amt < 0 and h.get("category") in ("fixed_cost", "discretionary"):
+        if amt < 0 and h.get("category") in ("essentials", "lifestyle", "debt_service", "taxes", "business"):
             lbl = h.get("label")
             if lbl:
                 label_amounts[lbl].append(abs(amt))
@@ -213,12 +213,12 @@ async def get_insights(request: Request, period: Literal["week", "month"] = "wee
                 "pct": (round(pct, 1) if pct is not None else None)}
 
     summary = {
-        "revenue": _delta(cur_tot["revenue"], prev_tot["revenue"]),
+        "income": _delta(cur_tot["income"], prev_tot["income"]),
         "spend":   _delta(cur_tot["spend"],   prev_tot["spend"]),
         "net":     _delta(cur_tot["net"],     prev_tot["net"]),
     }
-    savings_rate_cur = (cur_tot["net"] / cur_tot["revenue"] * 100) if cur_tot["revenue"] > 0 else None
-    savings_rate_prev = (prev_tot["net"] / prev_tot["revenue"] * 100) if prev_tot["revenue"] > 0 else None
+    savings_rate_cur = (cur_tot["net"] / cur_tot["income"] * 100) if cur_tot["income"] > 0 else None
+    savings_rate_prev = (prev_tot["net"] / prev_tot["income"] * 100) if prev_tot["income"] > 0 else None
     if savings_rate_cur is not None and savings_rate_prev is not None:
         savings_rate_delta = round(savings_rate_cur - savings_rate_prev, 1)
     else:

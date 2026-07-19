@@ -1,64 +1,77 @@
 """
 Heuristic + user-defined auto-categorization for household transactions.
-Business-style classification:
-- revenue, fixed_cost, discretionary, asset, uncategorized
+
+Bookkeeping-aligned classification (refreshed iteration 11):
+- income              — wages, business revenue, investment income, refunds
+- essentials          — housing, utilities, groceries, insurance, healthcare, childcare
+- lifestyle           — dining, entertainment, shopping, travel, hobbies, personal care
+- debt_service        — loan payments, credit-card payoffs, mortgage principal
+- savings_investments — transfers to savings, brokerage, retirement, crypto
+- taxes               — income/property/sales tax
+- business            — small-biz revenue & expenses kept separate from personal
+- transfers           — between own accounts (excluded from P&L by convention)
+- uncategorized       — unknown
 """
-import re
 from typing import Iterable
 
-CATEGORIES = ["revenue", "fixed_cost", "discretionary", "asset", "uncategorized"]
+CATEGORIES = [
+    "income",
+    "essentials",
+    "lifestyle",
+    "debt_service",
+    "savings_investments",
+    "taxes",
+    "business",
+    "transfers",
+    "uncategorized",
+]
+
+# Buckets surfaced to P&L net-income computation as expenses.
+EXPENSE_BUCKETS = {"essentials", "lifestyle", "debt_service", "taxes", "business"}
+# Buckets excluded from net-income (just shift money around).
+NEUTRAL_BUCKETS = {"transfers", "savings_investments"}
+
+# Map old bucket names → new bucket names (used in migration)
+LEGACY_MAP = {
+    "revenue": "income",
+    "fixed_cost": "essentials",
+    "discretionary": "lifestyle",
+    "asset": "savings_investments",
+}
 
 
 # Bank-provided category column → internal classification.
-# Used optionally during CSV import when the bank includes its own category column.
 BANK_CATEGORY_MAP = {
-    # Revenue / inflows
-    "deposits": "revenue",
-    "deposit": "revenue",
-    "income": "revenue",
-    "interest": "revenue",
-    "refund": "revenue",
-    "refunds": "revenue",
-    # Fixed
-    "loans": "fixed_cost",
-    "loan": "fixed_cost",
-    "mortgage": "fixed_cost",
-    "rent": "fixed_cost",
-    "utilities": "fixed_cost",
-    "insurance": "fixed_cost",
-    "subscriptions": "fixed_cost",
-    "subscription": "fixed_cost",
-    "phone": "fixed_cost",
-    "internet": "fixed_cost",
-    # Discretionary
-    "groceries": "discretionary",
-    "grocery": "discretionary",
-    "restaurants": "discretionary",
-    "dining": "discretionary",
-    "shopping": "discretionary",
-    "entertainment": "discretionary",
-    "gas": "discretionary",
-    "fuel": "discretionary",
-    "travel": "discretionary",
-    "home improvement": "discretionary",
-    "merchandise": "discretionary",
-    "personal care": "discretionary",
-    "auto": "discretionary",
-    "medical": "discretionary",
-    "fees": "discretionary",
-    "fee": "discretionary",
-    # Assets
-    "transfers": "asset",
-    "transfer": "asset",
-    "investments": "asset",
-    "investment": "asset",
-    "savings": "asset",
-    "atm withdrawal": "asset",
+    # Income / inflows
+    "deposits": "income", "deposit": "income", "income": "income",
+    "interest": "income", "refund": "income", "refunds": "income",
+    # Essentials
+    "loans": "debt_service", "loan": "debt_service",
+    "mortgage": "essentials", "rent": "essentials",
+    "utilities": "essentials", "insurance": "essentials",
+    "subscriptions": "essentials", "subscription": "essentials",
+    "phone": "essentials", "internet": "essentials",
+    "groceries": "essentials", "grocery": "essentials",
+    "medical": "essentials",
+    # Lifestyle
+    "restaurants": "lifestyle", "dining": "lifestyle",
+    "shopping": "lifestyle", "entertainment": "lifestyle",
+    "gas": "lifestyle", "fuel": "lifestyle", "travel": "lifestyle",
+    "home improvement": "lifestyle", "merchandise": "lifestyle",
+    "personal care": "lifestyle", "auto": "lifestyle",
+    "fees": "lifestyle", "fee": "lifestyle",
+    # Savings & investments
+    "investments": "savings_investments", "investment": "savings_investments",
+    "savings": "savings_investments",
+    # Transfers
+    "transfers": "transfers", "transfer": "transfers",
+    "atm withdrawal": "transfers",
+    # Taxes
+    "taxes": "taxes", "tax": "taxes",
 }
 
 
 def map_bank_category(raw: str | None) -> str | None:
-    """Return internal category for a bank-provided category label, or None."""
     if not raw:
         return None
     key = str(raw).strip().lower()
@@ -66,70 +79,12 @@ def map_bank_category(raw: str | None) -> str | None:
         return None
     if key in BANK_CATEGORY_MAP:
         return BANK_CATEGORY_MAP[key]
-    # Try first-word match (e.g., "Groceries / Pharmacy" → Groceries)
     first = key.split("/")[0].split(",")[0].strip()
     return BANK_CATEGORY_MAP.get(first)
 
 
-# Built-in fallback rules (after user-defined rules)
-BUILTIN_RULES = [
-    ("revenue", [
-        r"\bsalary\b", r"\bpayroll\b", r"\bpaycheck\b", r"\bdeposit\b",
-        r"\bdividend", r"\binterest credit\b", r"\brefund\b", r"\bbonus\b",
-    ]),
-    ("fixed_cost", [
-        r"\brent\b", r"\bmortgage\b", r"\bcomcast\b", r"\bxfinity\b",
-        r"\belectric\b", r"\bgas company\b", r"\bwater\b", r"\binternet\b",
-        r"\binsurance\b", r"\bnetflix\b", r"\bspotify\b", r"\bicloud\b",
-        r"\bsubscription\b", r"\bphone bill\b", r"\bverizon\b", r"\bat&t\b",
-        r"\bt-mobile\b", r"\bhoa\b", r"\bgym\b",
-    ]),
-    ("asset", [
-        r"\bvanguard\b", r"\bfidelity\b", r"\bschwab\b", r"\brobinhood\b",
-        r"\b401k\b", r"\bira\b", r"\bcoinbase\b", r"\binvest\b", r"\bsavings transfer\b",
-        r"\bbrokerage\b", r"\betf\b", r"\bbond\b", r"\bcrypto\b",
-    ]),
-    ("discretionary", [
-        r"\bamazon\b", r"\bstarbucks\b", r"\buber\b", r"\blyft\b",
-        r"\brestaurant\b", r"\bdoordash\b", r"\bgrubhub\b", r"\btarget\b",
-        r"\bwalmart\b", r"\bcostco\b", r"\bbest buy\b", r"\bairline\b",
-        r"\bhotel\b", r"\bairbnb\b", r"\bsteam\b", r"\bnintendo\b",
-        r"\bapple\.com\b", r"\bgroceries\b", r"\bsafeway\b", r"\bwhole foods\b",
-        r"\btrader joe\b", r"\bshell\b", r"\bchevron\b", r"\bgas station\b",
-    ]),
-]
-
-
 def suggest_category(description: str, amount: float, user_rules: Iterable[dict] | None = None) -> tuple[str, str]:
-    """
-    Return (category, source) where source is one of:
-    - 'user_rule', 'builtin', 'sign_heuristic', 'uncategorized'
-    """
-    if not description:
-        return "uncategorized", "uncategorized"
-    text = description.lower()
-
-    # 1) User-defined rules (priority)
-    if user_rules:
-        for r in user_rules:
-            pat = (r.get("pattern") or "").strip().lower()
-            cat = r.get("category")
-            if not pat or cat not in CATEGORIES:
-                continue
-            try:
-                if pat in text or re.search(pat, text):
-                    return cat, "user_rule"
-            except re.error:
-                if pat in text:
-                    return cat, "user_rule"
-
-    # 2) Built-in
-    for cat, patterns in BUILTIN_RULES:
-        for p in patterns:
-            if re.search(p, text):
-                return cat, "builtin"
-
-    # 3) Sign heuristic
+    """Lightweight fallback — labels.suggest_label is the primary path now."""
     if amount > 0:
-        return "revenue", "sign_heuristic"
+        return "income", "sign_heuristic"
     return "uncategorized", "uncategorized"

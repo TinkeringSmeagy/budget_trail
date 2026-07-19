@@ -71,7 +71,10 @@ async def build_pl_pdf(user: dict, from_: Optional[str], to: Optional[str]) -> b
         if year:
             y = yearly.setdefault(year, {c: 0.0 for c in CATEGORIES})
             y[cat if cat in y else "uncategorized"] += amt
-    net = totals["revenue"] - totals["fixed_cost"] - totals["discretionary"]
+    net = (totals["income"]
+           - totals["essentials"] - totals["lifestyle"]
+           - totals.get("debt_service", 0) - totals.get("taxes", 0)
+           - totals.get("business", 0))
 
     buf = io.BytesIO()
     doc = SimpleDocTemplate(buf, pagesize=LETTER, topMargin=0.6 * inch, bottomMargin=0.6 * inch)
@@ -102,10 +105,11 @@ async def build_pl_pdf(user: dict, from_: Optional[str], to: Optional[str]) -> b
         years_sorted = sorted(yearly.keys())
         yoy_rows = [["Line Item"] + years_sorted + ["YoY Δ"]]
         for line_key, line_label in [
-            ("revenue", "Revenue"),
-            ("fixed_cost", "Fixed Costs"),
-            ("discretionary", "Discretionary"),
-            ("asset", "Asset Allocations"),
+            ("income", "Income"),
+            ("essentials", "Essentials"),
+            ("lifestyle", "Lifestyle"),
+            ("debt_service", "Debt Service"),
+            ("savings_investments", "Savings & Investments"),
         ]:
             row = [line_label] + [fmt(yearly[y][line_key]) for y in years_sorted]
             if len(years_sorted) >= 2:
@@ -122,7 +126,7 @@ async def build_pl_pdf(user: dict, from_: Optional[str], to: Optional[str]) -> b
         net_row = ["Net Income"]
         nets = []
         for y in years_sorted:
-            n = yearly[y]["revenue"] - yearly[y]["fixed_cost"] - yearly[y]["discretionary"]
+            n = yearly[y]["income"] - yearly[y]["essentials"] - yearly[y]["lifestyle"] - yearly[y].get("debt_service", 0) - yearly[y].get("taxes", 0) - yearly[y].get("business", 0)
             nets.append(n)
             net_row.append(fmt(n))
         if len(nets) >= 2 and nets[0] != 0:
@@ -164,11 +168,15 @@ async def build_pl_pdf(user: dict, from_: Optional[str], to: Optional[str]) -> b
 
     table_data = [
         ["Line Item", "Amount", "Classification"],
-        ["Total Revenue", fmt(totals["revenue"]), "Revenue"],
-        ["Fixed Operating Costs", f"({fmt(totals['fixed_cost'])})", "Fixed Cost"],
-        ["Discretionary Spending", f"({fmt(totals['discretionary'])})", "Discretionary"],
+        ["Income", fmt(totals["income"]), "Income"],
+        ["Essentials", f"({fmt(totals['essentials'])})", "Essentials"],
+        ["Lifestyle", f"({fmt(totals['lifestyle'])})", "Lifestyle"],
+        ["Debt Service", f"({fmt(totals.get('debt_service', 0))})", "Debt"],
+        ["Taxes", f"({fmt(totals.get('taxes', 0))})", "Taxes"],
+        ["Business Expenses", f"({fmt(totals.get('business', 0))})", "Business"],
         ["Net Income", fmt(net), "—"],
-        ["Asset Allocations", fmt(totals["asset"]), "Asset"],
+        ["Savings & Investments", fmt(totals["savings_investments"]), "Savings"],
+        ["Transfers", fmt(totals.get("transfers", 0)), "Neutral"],
         ["Uncategorized", fmt(totals["uncategorized"]), "Uncategorized"],
     ]
     tbl = Table(table_data, colWidths=[3.0 * inch, 1.8 * inch, 1.8 * inch])
@@ -179,16 +187,17 @@ async def build_pl_pdf(user: dict, from_: Optional[str], to: Optional[str]) -> b
         ("TEXTCOLOR", (0, 0), (-1, 0), colors.HexColor("#4B5563")),
         ("ALIGN", (1, 0), (1, -1), "RIGHT"),
         ("LINEBELOW", (0, 0), (-1, 0), 1, colors.HexColor("#111827")),
-        ("LINEBELOW", (0, 3), (-1, 3), 0.5, colors.HexColor("#9CA3AF")),
-        ("LINEABOVE", (0, 4), (-1, 4), 0.5, colors.HexColor("#9CA3AF")),
-        ("FONTNAME", (0, 4), (-1, 4), "Helvetica-Bold"),
+        # Net Income is now at row 6 (Income, Essentials, Lifestyle, Debt, Taxes, Business, Net)
+        ("LINEBELOW", (0, 6), (-1, 6), 0.5, colors.HexColor("#9CA3AF")),
+        ("LINEABOVE", (0, 7), (-1, 7), 0.5, colors.HexColor("#9CA3AF")),
+        ("FONTNAME", (0, 6), (-1, 6), "Helvetica-Bold"),
         ("BOTTOMPADDING", (0, 0), (-1, -1), 8),
         ("TOPPADDING", (0, 0), (-1, -1), 8),
         ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#F9FAFB")]),
     ]))
     story.append(tbl)
     story.append(Spacer(1, 24))
-    sr = (net / totals["revenue"] * 100) if totals["revenue"] > 0 else 0
+    sr = (net / totals["income"] * 100) if totals["income"] > 0 else 0
     story.append(Paragraph(
         f"<b>Transactions:</b> {len(rows)} &nbsp;&nbsp;·&nbsp;&nbsp; <b>Savings rate:</b> {sr:.1f}%",
         styles["Normal"],

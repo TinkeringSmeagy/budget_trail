@@ -148,9 +148,9 @@ function SharedPL({ token }) {
               <YAxis fontSize={11} tickFormatter={(v) => `$${(v/1000).toFixed(0)}k`} />
               <Tooltip formatter={(v) => fmt(v)} contentStyle={{ borderRadius: 0, fontSize: 12 }} />
               <Legend wrapperStyle={{ fontSize: 11 }} />
-              <Bar dataKey="revenue" name="Revenue" fill="hsl(var(--cat-revenue))" />
-              <Bar dataKey="fixed_cost" name="Fixed" fill="hsl(var(--cat-fixed))" />
-              <Bar dataKey="discretionary" name="Discretionary" fill="hsl(var(--cat-discretionary))" />
+              <Bar dataKey="income" name="Income" fill="hsl(var(--cat-income))" />
+              <Bar dataKey="essentials" name="Essentials" fill="hsl(var(--cat-essentials))" />
+              <Bar dataKey="lifestyle" name="Lifestyle" fill="hsl(var(--cat-lifestyle))" />
             </BarChart>
           </ResponsiveContainer>
         )}

@@ -23,52 +23,75 @@ def attach_db(db):
     _db = db
 
 
-BUCKETS = ["revenue", "fixed_cost", "discretionary", "asset", "uncategorized"]
+BUCKETS = ["income", "essentials", "lifestyle", "debt_service",
+           "savings_investments", "taxes", "business", "transfers", "uncategorized"]
 
 
 # ---- Default labels seeded for each new user ----
 # (name, bucket, keywords, mcc_codes)
 DEFAULT_LABELS: list[tuple[str, str, list[str], list[str]]] = [
-    # ---- Revenue ----
-    ("Salary",           "revenue",       ["salary", "payroll", "paycheck", "wages", "direct deposit"], ["6011"]),
-    ("Refunds",          "revenue",       ["refund", "return credit", "rebate"], []),
-    ("Interest",         "revenue",       ["interest credit", "interest earned", "dividend"], []),
-    ("Investment Income","revenue",       ["dividend", "capital gain", "distribution"], []),
-    ("Other Income",     "revenue",       ["bonus", "gift received", "reimbursement", "tax refund"], []),
+    # ---- Income ----
+    ("Salary",            "income", ["salary", "payroll", "paycheck", "wages", "direct deposit"], ["6011"]),
+    ("Business Revenue",  "income", ["invoice paid", "stripe payout", "square deposit", "client payment"], []),
+    ("Refunds",           "income", ["refund", "return credit", "rebate"], []),
+    ("Interest Income",   "income", ["interest credit", "interest earned"], []),
+    ("Investment Income", "income", ["dividend", "capital gain", "distribution"], []),
+    ("Other Income",      "income", ["bonus", "gift received", "reimbursement", "tax refund"], []),
 
-    # ---- Fixed costs ----
-    ("Rent/Mortgage",    "fixed_cost",    ["rent", "mortgage", "lease payment"], ["6513"]),
-    ("Utilities",        "fixed_cost",    ["electric", "water bill", "gas company", "power bill", "city of"], ["4900"]),
-    ("Internet/Phone",   "fixed_cost",    ["comcast", "xfinity", "verizon", "at&t", "t-mobile", "internet", "phone bill", "spectrum"], ["4814"]),
-    ("Insurance",        "fixed_cost",    ["insurance", "geico", "state farm", "progressive", "allstate"], ["6300"]),
-    ("Subscriptions",    "fixed_cost",    ["netflix", "spotify", "icloud", "youtube premium", "hulu", "disney+", "subscription", "patreon"], []),
-    ("Loan Payment",     "fixed_cost",    ["loan payment", "student loan", "auto loan"], ["6010"]),
-    ("HOA",              "fixed_cost",    ["hoa", "homeowner association"], []),
-    ("Gym/Fitness",      "fixed_cost",    ["gym", "planet fitness", "equinox", "peloton"], ["7997"]),
+    # ---- Essentials (housing, food, healthcare, etc.) ----
+    ("Rent/Mortgage",     "essentials", ["rent", "mortgage", "lease payment"], ["6513"]),
+    ("Utilities",         "essentials", ["electric", "water bill", "gas company", "power bill", "city of"], ["4900"]),
+    ("Internet/Phone",    "essentials", ["comcast", "xfinity", "verizon", "at&t", "t-mobile", "internet", "phone bill", "spectrum"], ["4814"]),
+    ("Insurance",         "essentials", ["insurance", "geico", "state farm", "progressive", "allstate"], ["6300"]),
+    ("HOA/Maintenance",   "essentials", ["hoa", "homeowner association"], []),
+    ("Groceries",         "essentials", ["kroger", "safeway", "whole foods", "trader joe", "publix", "aldi", "wegmans", "grocery", "supermarket", "wm supercenter", "walmart neighborhood", "h-e-b", "food lion"], ["5411"]),
+    ("Healthcare",        "essentials", ["pharmacy", "cvs", "walgreens", "rite aid", "doctor", "clinic", "hospital", "medical"], ["5912", "8011", "8021", "8062"]),
+    ("Childcare/School",  "essentials", ["daycare", "babysitter", "preschool", "school tuition"], ["8351"]),
+    ("Essential Subscriptions", "essentials", ["icloud", "google one", "1password"], []),
 
-    # ---- Discretionary ----
-    ("Groceries",        "discretionary", ["kroger", "safeway", "whole foods", "trader joe", "publix", "aldi", "wegmans", "grocery", "supermarket", "wm supercenter", "walmart neighborhood", "h-e-b", "food lion"], ["5411"]),
-    ("Dining Out",       "discretionary", ["restaurant", "doordash", "grubhub", "ubereats", "uber eats", "chipotle", "panera", "olive garden", "applebee", "mcdonald", "burger king", "wendys", "taco bell"], ["5812"]),
-    ("Coffee/Snacks",    "discretionary", ["starbucks", "dunkin", "peet", "coffee", "cafe ", "tim hortons"], ["5814"]),
-    ("Entertainment",    "discretionary", ["amc", "regal", "movie", "cinema", "steam", "playstation", "nintendo", "xbox", "concert", "ticketmaster", "stubhub"], ["7832", "7922"]),
-    ("Shopping",         "discretionary", ["amazon", "target", "best buy", "macy", "nordstrom", "ebay", "etsy", "wayfair", "ikea", "marshalls", "tj maxx", "merchandise"], ["5311", "5651", "5651"]),
-    ("Transportation",   "discretionary", ["uber", "lyft", "metro", "transit", "parking", "toll", "bus fare"], ["4111", "4121"]),
-    ("Fuel",             "discretionary", ["shell", "chevron", "exxon", "bp ", "gas station", "speedway", "valero", "mobil", "marathon"], ["5541", "5542"]),
-    ("Travel",           "discretionary", ["airline", "delta", "united air", "american air", "southwest", "hotel", "marriott", "hilton", "airbnb", "vrbo", "expedia"], ["4511", "7011"]),
-    ("Healthcare",       "discretionary", ["pharmacy", "cvs", "walgreens", "rite aid", "doctor", "clinic", "hospital", "medical"], ["5912", "8011", "8021", "8062"]),
-    ("Personal Care",    "discretionary", ["barber", "salon", "spa", "nails", "haircut"], ["7230"]),
-    ("Pets",             "discretionary", ["petco", "petsmart", "vet", "chewy"], ["0742"]),
-    ("Childcare",        "discretionary", ["daycare", "babysitter", "preschool", "school tuition"], ["8351"]),
-    ("Gifts",            "discretionary", ["gift", "flowers", "1-800-flowers"], ["5992"]),
-    ("Home Improvement", "discretionary", ["home depot", "lowes", "ace hardware", "menards"], ["5200", "5211"]),
-    ("Fees",             "discretionary", ["overdraft", "late fee", "service charge", "atm fee", "annual fee"], []),
-    ("Other",            "discretionary", [], []),
+    # ---- Lifestyle (variable, optional spending) ----
+    ("Dining Out",        "lifestyle", ["restaurant", "doordash", "grubhub", "ubereats", "uber eats", "chipotle", "panera", "olive garden", "applebee", "mcdonald", "burger king", "wendys", "taco bell"], ["5812"]),
+    ("Coffee/Snacks",     "lifestyle", ["starbucks", "dunkin", "peet", "coffee", "cafe ", "tim hortons"], ["5814"]),
+    ("Entertainment",     "lifestyle", ["amc", "regal", "movie", "cinema", "steam", "playstation", "nintendo", "xbox", "concert", "ticketmaster", "stubhub"], ["7832", "7922"]),
+    ("Streaming",         "lifestyle", ["netflix", "spotify", "youtube premium", "hulu", "disney+", "patreon", "apple music"], []),
+    ("Shopping",          "lifestyle", ["amazon", "target", "best buy", "macy", "nordstrom", "ebay", "etsy", "wayfair", "ikea", "marshalls", "tj maxx", "merchandise"], ["5311", "5651"]),
+    ("Transportation",    "lifestyle", ["uber", "lyft", "metro", "transit", "parking", "toll", "bus fare"], ["4111", "4121"]),
+    ("Fuel",              "lifestyle", ["shell", "chevron", "exxon", "bp ", "gas station", "speedway", "valero", "mobil", "marathon"], ["5541", "5542"]),
+    ("Travel",            "lifestyle", ["airline", "delta", "united air", "american air", "southwest", "hotel", "marriott", "hilton", "airbnb", "vrbo", "expedia"], ["4511", "7011"]),
+    ("Personal Care",     "lifestyle", ["barber", "salon", "spa", "nails", "haircut"], ["7230"]),
+    ("Gym/Fitness",       "lifestyle", ["gym", "planet fitness", "equinox", "peloton"], ["7997"]),
+    ("Pets",              "lifestyle", ["petco", "petsmart", "vet", "chewy"], ["0742"]),
+    ("Gifts",             "lifestyle", ["gift", "flowers", "1-800-flowers"], ["5992"]),
+    ("Home Improvement",  "lifestyle", ["home depot", "lowes", "ace hardware", "menards"], ["5200", "5211"]),
+    ("Hobbies",           "lifestyle", ["craft", "art supply", "music store"], []),
+    ("Fees/Charges",      "lifestyle", ["overdraft", "late fee", "service charge", "atm fee", "annual fee"], []),
 
-    # ---- Asset ----
-    ("Savings Transfer", "asset",         ["transfer to savings", "savings transfer", "funds transfer", "transfer"], []),
-    ("Investments",      "asset",         ["vanguard", "fidelity", "schwab", "robinhood", "401k", "ira", "etf", "bond", "brokerage"], ["6211"]),
-    ("Crypto",           "asset",         ["coinbase", "binance", "kraken", "crypto", "bitcoin"], []),
-    ("Other Asset",      "asset",         [], []),
+    # ---- Debt service ----
+    ("Loan Payment",      "debt_service", ["loan payment", "student loan", "auto loan"], ["6010"]),
+    ("Credit Card Payment", "debt_service", ["credit card payment", "cc payment", "card payment"], []),
+    ("Mortgage Principal", "debt_service", ["mortgage principal", "principal pmt"], []),
+
+    # ---- Savings & Investments ----
+    ("Savings Transfer",  "savings_investments", ["transfer to savings", "savings transfer"], []),
+    ("Brokerage",         "savings_investments", ["vanguard", "fidelity", "schwab", "robinhood", "etf", "bond", "brokerage"], ["6211"]),
+    ("Retirement (401k/IRA)", "savings_investments", ["401k", "ira contribution", "retirement"], []),
+    ("Crypto",            "savings_investments", ["coinbase", "binance", "kraken", "crypto", "bitcoin"], []),
+
+    # ---- Taxes ----
+    ("Federal Tax",       "taxes", ["irs payment", "federal tax", "1040 payment"], ["9311"]),
+    ("State/Local Tax",   "taxes", ["state tax", "franchise tax board", "dept of revenue"], []),
+    ("Property Tax",      "taxes", ["property tax", "county tax", "real estate tax"], []),
+
+    # ---- Business (small-biz) ----
+    ("Business Expense",  "business", ["aws", "google workspace", "office supplies", "shipstation"], []),
+    ("Business Software", "business", ["github", "notion", "figma", "linear"], []),
+
+    # ---- Transfers (excluded from P&L) ----
+    ("Account Transfer",  "transfers", ["funds transfer", "internal transfer", "transfer to checking", "online transfer"], []),
+    ("ATM Withdrawal",    "transfers", ["atm withdrawal", "cash withdrawal"], ["6011"]),
+
+    # ---- Catch-all ----
+    ("Other",             "lifestyle", [], []),
 ]
 
 
@@ -278,11 +301,11 @@ def _mcc_label_default(mcc: str) -> Optional[tuple[str, str]]:
     except ValueError:
         return None
     if _HEALTHCARE_RANGE[0] <= m <= _HEALTHCARE_RANGE[1]:
-        return ("Healthcare", "discretionary")
+        return ("Healthcare", "essentials")
     if _TRAVEL_AIRLINE_RANGE[0] <= m <= _TRAVEL_AIRLINE_RANGE[1]:
-        return ("Travel", "discretionary")
+        return ("Travel", "lifestyle")
     if _TRAVEL_HOTEL_RANGE[0] <= m <= _TRAVEL_HOTEL_RANGE[1]:
-        return ("Travel", "discretionary")
+        return ("Travel", "lifestyle")
     return None
 
 
@@ -386,7 +409,7 @@ async def suggest_label(
     # 6) Sign heuristic — positive amounts are likely income
     if amount > 0:
         if "salary" in by_name:
-            return {"label": "Salary", "bucket": "revenue", "source": "sign_heuristic"}
-        return {"label": None, "bucket": "revenue", "source": "sign_heuristic"}
+            return {"label": "Salary", "bucket": "income", "source": "sign_heuristic"}
+        return {"label": None, "bucket": "income", "source": "sign_heuristic"}
 
     return {"label": None, "bucket": "uncategorized", "source": "uncategorized"}

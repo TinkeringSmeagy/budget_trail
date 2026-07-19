@@ -71,7 +71,7 @@ async def list_recurring(request: Request):
         amt = decrypt_float(d.get("amount_enc")) or 0.0
         # Skip income (positive amounts) — focus on outgoing recurring charges.
         # Allow if user labelled as fixed_cost regardless of sign.
-        if amt > 0 and d.get("category") != "fixed_cost":
+        if amt > 0 and d.get("category") != "essentials":
             continue
         key = (d.get("desc_norm") or "").strip()
         if not key:

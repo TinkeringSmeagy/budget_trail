@@ -77,7 +77,7 @@ export default function Spending({ tokenMode = null }) {
   const monthly = data?.monthly || [];
 
   const catPie = Object.entries(cats)
-    .filter(([k, v]) => k !== "revenue" && v > 0)
+    .filter(([k, v]) => k !== "income" && v > 0)
     .map(([k, v]) => ({ name: k.replace("_", " "), value: v, color: CAT_COLORS[k] }));
 
   return (

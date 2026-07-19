@@ -17,16 +17,15 @@ import { toast } from "sonner";
 import { Plus, PencilSimple, Trash, Tag, Sparkle } from "@phosphor-icons/react";
 import { invalidateLabelsCache } from "@/components/LabelCombobox";
 
-const BUCKETS = [
-  { value: "revenue", label: "Revenue", desc: "Money coming in" },
-  { value: "fixed_cost", label: "Fixed cost", desc: "Recurring obligations" },
-  { value: "discretionary", label: "Discretionary", desc: "Optional spending" },
-  { value: "asset", label: "Asset", desc: "Savings & investments" },
-];
+import { BUCKETS, BUCKET_LABEL, BUCKET_DESC } from "@/lib/buckets";
 
-const BUCKET_LABEL = Object.fromEntries(BUCKETS.map((b) => [b.value, b.label]));
+const BUCKETS_FORM = BUCKETS.filter((b) => b !== "uncategorized").map((b) => ({
+  value: b,
+  label: BUCKET_LABEL[b],
+  desc: BUCKET_DESC[b],
+}));
 
-const blank = { name: "", bucket: "discretionary", keywords: "", mcc_codes: "" };
+const blank = { name: "", bucket: "lifestyle", keywords: "", mcc_codes: "" };
 
 export default function Labels() {
   const [labels, setLabels] = useState([]);
@@ -47,7 +46,7 @@ export default function Labels() {
 
   useEffect(() => { load(); }, []);
 
-  const grouped = BUCKETS.map((b) => ({
+  const grouped = BUCKETS_FORM.map((b) => ({
     ...b,
     items: labels.filter((l) => l.bucket === b.value).sort((a, c) => a.name.localeCompare(c.name)),
   }));
@@ -258,7 +257,7 @@ export default function Labels() {
                 >
                   <SelectTrigger className="rounded-none" data-testid="label-bucket"><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    {BUCKETS.map((b) => (
+                    {BUCKETS_FORM.map((b) => (
                       <SelectItem key={b.value} value={b.value}>
                         {b.label} <span className="text-[var(--text-secondary)] text-xs ml-2">— {b.desc}</span>
                       </SelectItem>

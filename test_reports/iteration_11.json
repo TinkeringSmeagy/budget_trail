@@ -1,0 +1,56 @@
+{
+  "summary": "Iteration 11 regression on GAAP category migration + Receipt Scanner. Backend: 17/18 tests PASS in test_iteration11.py (see pytest_iter11.xml). Confirmed: (a) fresh user register/login flow returns a working JWT; (b) GET /api/pl.totals contains ALL 9 GAAP buckets {income, essentials, lifestyle, savings_investments, debt_service, taxes, business, transfers, uncategorized} and NONE of the legacy buckets {revenue, fixed_cost, discretionary, asset}; net_income/savings_rate/monthly/transaction_count all present; (c) GET /api/labels — every default-seeded label carries a bucket in GAAP_BUCKETS, zero legacy; (d) PATCH /api/transactions/{id} accepts 'essentials' and rejects each of the 4 legacy names with 400 (parametrized × 4); (e) POST /api/csv/preview + /api/csv/import round-trip creates 5 GAAP-tagged transactions; (f) POST /api/budgets scope_type=bucket + scope_value='lifestyle' → 200, scope_value='discretionary' → 400; (g) POST /api/rules category='essentials' → 200, category='fixed_cost' → 400; (h) POST /api/receipts/scan without file → 422 (FastAPI-generated), WITH a synthetic PIL-rendered receipt PNG → 200 with all contract keys (merchant, date, amount, suggested_label, confidence); (i) /api/recurring and /api/transactions still 200 for fresh user. Frontend: Login via demo credentials works; Dashboard renders 4 KPI cards labelled Income / Essentials / Lifestyle / Savings & Investments + Net Income + statement-view rows for Debt Service / Taxes / Business Expenses — all GAAP; Ledger table renders 453 rows with bucket dropdowns showing Lifestyle/Essentials/Uncategorized; 'Scan receipt' button (data-testid=scan-receipt-btn) opens ReceiptScanDialog with title 'Scan a receipt' and camera pane 'Take a photo or choose an image · JPEG, PNG, or WEBP · 8 MB max' + Cancel — dialog is functional. CRITICAL BUG: /api/insights returns 500 for EVERY user (demo + fresh) — RCA in the rca field below; UI Insights page shows 'Failed to load insights'.",
+  "backend_issues": {
+    "critical": [
+      {
+        "endpoint": "GET /api/insights?period=week|month",
+        "issue": "500 Internal Server Error for every user (verified with demo + fresh throwaway). RCA: /app/backend/insights.py line 85 `_totals()` still returns legacy keys {'revenue','spend','asset','net'} but callers on lines 216/218 and 430/431 now read cur_tot['income'] → KeyError('income'). GAAP migration missed this file. Fix: rename 'revenue' → 'income' inside _totals() (and update the summary shape accordingly). Reproduced via curl and via Insights page (frontend shows 'Failed to load insights'). Backend log traceback: File \"/app/backend/insights.py\", line 216, in get_insights \\n \"income\": _delta(cur_tot[\"income\"], prev_tot[\"income\"]) \\n KeyError: 'income'.",
+        "priority": "CRITICAL"
+      }
+    ],
+    "minor": [
+      {
+        "endpoint": "POST /api/receipts/scan",
+        "issue": "The docstring/contract advertises 'suggested_category' but the response actually returns 'suggested_label' + 'suggested_bucket' fields (suggested_bucket is not currently populated in the response, only suggested_label). Frontend may need to derive bucket from label via /api/labels lookup. Not a blocker, but review request explicitly said 'suggested_category' — align naming or docs."
+      }
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {
+        "component": "Insights page",
+        "issue": "Renders 'Failed to load insights' toast/heading because /api/insights returns 500 — this is downstream of the critical backend bug above. Once _totals() is fixed the UI should recover with no code change.",
+        "selector": "text=Failed to load insights",
+        "priority": "CRITICAL"
+      }
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iteration11.py",
+    "/app/test_reports/pytest/pytest_iter11.xml"
+  ],
+  "action_items": [
+    "CRITICAL: Fix /app/backend/insights.py `_totals()` — rename the 'revenue' key to 'income' (and drop or rename 'asset' → 'savings_investments' for parity) so that get_insights/generate_digest can read cur_tot['income']. This one-line miss breaks the entire Insights feature end-to-end.",
+    "MINOR: Align /api/receipts/scan response field naming with the review-request contract — either add 'suggested_category' (bucket) alongside 'suggested_label', or update the docstring/comments in receipt_scanner.py to only advertise 'suggested_label'.",
+    "MINOR: Consider adding a data-testid to the ReceiptScanDialog upload area (currently only 'scan-receipt-btn' has a testid on the trigger). Would make future E2E scan-flow tests deterministic."
+  ],
+  "critical_code_review_comments": [
+    "/app/backend/insights.py — GAAP migration was applied to server.py, labels.py, budgets.py, rules.py, categorize.py but NOT to insights.py. `_totals()` and `_by_label()` still hardcode legacy vocabulary internally (revenue/spend/asset). This is not just a naming issue: the API caller reads a key that never exists, so every /api/insights request 500s. Recommend a full grep for 'revenue'|'asset'|'fixed_cost'|'discretionary' across the backend to catch any remaining callsites.",
+    "/app/backend/insights.py — `_delta` divides by abs(p); if p == 0 pct becomes None (OK) but any downstream consumer that assumes float can NPE. Consider returning 0.0 or a sentinel instead of None for cleaner frontend rendering.",
+    "/app/backend/receipt_scanner.py — the LLM system prompt allows-list is a fixed set of English label names (Groceries, Dining Out, etc.) that does NOT match the actual user_labels collection. Users who rename or add labels will get suggested_label values that don't match anything they can select, forcing manual re-label. Consider fetching the user's live label list at scan time and passing it in the prompt.",
+    "/app/backend/receipt_scanner.py — response includes the full base64 image bytes (image_b64) on every scan. For large receipts this bloats the response 4× and slows the /scan → confirm loop. Prefer to store server-side (storage.py) and return a receipt_id instead.",
+    "/app/backend/receipt_scanner.py — 'attach_db' is called at import time; if it's not called before the first request, _user() → auth.current_user() still works but the routers wouldn't be able to write. Add a defensive check (if _db is None: raise) at the top of scan_receipt so failure mode is obvious.",
+    "/app/backend/tests — conftest.py loads frontend/.env at import time to seed REACT_APP_BACKEND_URL, but the file uses setdefault which means an environment where the var is already set won't be overridden — good. But there is no MONGO_URL fallback; tests will silently connect to production Mongo if someone runs pytest with a missing var. Consider asserting all required env vars are set at conftest import.",
+    "/app/backend/migrations.py — verify the migration is IDEMPOTENT for the LEGACY_MAP rewrite (revenue → income, etc.) — running twice should be a no-op. This iteration's testing didn't re-trigger startup so I can't verify from behaviour."
+  ],
+  "updated_files": ["/app/backend/tests/test_iteration11.py"],
+  "success_rate": {"backend": "94% (17/18 passing; 1 CRITICAL failure on /api/insights)", "frontend": "80% (Login+Dashboard+Ledger+ReceiptScanDialog all render correct GAAP UI; Insights page broken due to backend 500)"},
+  "test_credentials": "demo@example.com / demo1234 (READ-ONLY, ~453 txns). Destructive tests each register a fresh pytest_iter11_*@example.com user via POST /api/auth/register (as instructed).",
+  "seed_data_creation": "Each test class uses a fresh throwaway user (session-scoped fixture). CSV import test uses a 5-row inline CSV covering income + groceries + coffee + gas + utilities. Receipt scan test renders a synthetic 400×600 PNG with PIL containing 'STARBUCKS COFFEE' + 'TOTAL $7.75' to give the vision model something legible.",
+  "retest_needed": true,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Regression file: /app/backend/tests/test_iteration11.py (+ /app/backend/tests/test_smoke.py). Run: `pytest /app/backend/tests/test_iteration11.py -v --tb=short`. The single failing test (TestRegressions::test_insights) will pass once insights._totals() renames 'revenue' → 'income'. Legacy-bucket-in-response guardrails are already in place (test_pl_shape_all_gaap_buckets asserts NONE of {revenue,fixed_cost,discretionary,asset} appear). Receipt-scan test hits the real Emergent LLM key and takes ~5-8s per call; if quotas trip it will return 502 which the test tolerates via pytest.skip.",
+  "rca of the issue": "/api/insights → 500 KeyError('income'). Root cause: insights._totals() was not updated when the GAAP migration renamed the top-level buckets. Function still returns {'revenue': rev, 'spend': spend, 'asset': asset, 'net': net}. Caller get_insights() at line 216 does cur_tot['income'] which raises KeyError, FastAPI converts to 500. Reproduction: `curl -H \"Authorization: Bearer <any_token>\" $URL/api/insights?period=week` → 500. Fix (one-line): change `return {\"revenue\": ..., ...}` to `return {\"income\": ..., \"spend\": ..., \"savings_investments\": ..., \"net\": ...}` and update the two consumers (get_insights + generate_digest at line 430) to read the new keys. After the fix, re-run test_iteration11.py — TestRegressions::test_insights should go green."
+}
