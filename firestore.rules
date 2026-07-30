@@ -1,0 +1,50 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Helper functions for user authentication & permissions
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(budgetData) {
+      return isSignedIn() && request.auth.uid == budgetData.ownerId;
+    }
+
+    function isCollaborator(budgetData) {
+      return isSignedIn() && (
+        request.auth.uid in budgetData.collaborators ||
+        budgetData.collaborators[request.auth.uid] != null
+      );
+    }
+
+    function hasBudgetAccess(budgetId) {
+      let budgetDoc = get(/databases/$(database)/documents/budgets/$(budgetId)).data;
+      return isOwner(budgetDoc) || isCollaborator(budgetDoc);
+    }
+
+    // Budget Document rules
+    match /budgets/{budgetId} {
+      allow read: if isSignedIn() && (
+        resource.data.ownerId == request.auth.uid ||
+        request.auth.uid in resource.data.collaborators ||
+        resource.data.collaborators[request.auth.uid] != null
+      );
+      
+      allow create: if isSignedIn() && request.resource.data.ownerId == request.auth.uid;
+      
+      allow update, delete: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+
+      // Subcollections: income_sources, buckets, transactions, savings_goals
+      match /{subcollection}/{docId} {
+        allow read, write: if isSignedIn() && hasBudgetAccess(budgetId);
+      }
+    }
+
+    // Default deny all other paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
