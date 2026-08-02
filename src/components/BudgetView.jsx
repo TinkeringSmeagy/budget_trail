@@ -2,15 +2,45 @@ import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { ProgressBar } from './ProgressBar';
 import { Modal } from './Modal';
-import { Plus, Trash2, ShieldCheck, Edit2, AlertTriangle, CheckCircle } from 'lucide-react';
+import { 
+  Plus, 
+  Trash2, 
+  ShieldCheck, 
+  Edit2, 
+  AlertTriangle, 
+  CheckCircle,
+  ArrowUp,
+  ArrowDown,
+  Calendar,
+  Clock,
+  Check,
+  Tag,
+  DollarSign
+} from 'lucide-react';
+
+const CATEGORY_SUGGESTIONS = [
+  'Housing',
+  'Utilities',
+  'Credit Cards',
+  'Loans',
+  'Auto Expenses',
+  'Groceries',
+  'Healthcare',
+  'Entertainment',
+  'Savings & Investments',
+  'Other'
+];
 
 export const BudgetView = () => {
   const { 
     buckets, 
     getBucketSpend, 
-    getGaapRollups, 
+    getCategoryRollups, 
     saveRecord, 
     deleteRecord,
+    reorderBuckets,
+    moveBucket,
+    toggleBillPaidStatus,
     getNormalizedMonthlyIncome,
     selectedMonth,
     activeBudgetId
@@ -18,14 +48,21 @@ export const BudgetView = () => {
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingBucket, setEditingBucket] = useState(null);
+  const [draggedItemId, setDraggedItemId] = useState(null);
 
   const [name, setName] = useState('');
-  const [gaapCategory, setGaapCategory] = useState('operating');
+  const [category, setCategory] = useState('Housing');
+  const [itemType, setItemType] = useState('standalone_bill');
   const [budgetedAmount, setBudgetedAmount] = useState('');
+  const [dueDate, setDueDate] = useState('');
+  const [gracePeriodDays, setGracePeriodDays] = useState(0);
+  const [scheduledPaymentDate, setScheduledPaymentDate] = useState('');
 
   const spendMap = getBucketSpend(selectedMonth);
-  const rollups = getGaapRollups(selectedMonth);
+  const rollups = getCategoryRollups(selectedMonth);
   const monthlyIncome = getNormalizedMonthlyIncome();
+
+  const sortedBuckets = [...buckets].sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
 
   const totalBudgeted = buckets.reduce((sum, b) => sum + Number(b.budgetedAmount || 0), 0);
   const totalActual = Object.values(spendMap).reduce((sum, v) => sum + v, 0);
@@ -33,8 +70,12 @@ export const BudgetView = () => {
   const resetForm = () => {
     setEditingBucket(null);
     setName('');
-    setGaapCategory('operating');
+    setCategory('Housing');
+    setItemType('standalone_bill');
     setBudgetedAmount('');
+    setDueDate('');
+    setGracePeriodDays(0);
+    setScheduledPaymentDate('');
   };
 
   const handleOpenModal = () => {
@@ -45,8 +86,12 @@ export const BudgetView = () => {
   const handleOpenEdit = (bucket) => {
     setEditingBucket(bucket);
     setName(bucket.name || '');
-    setGaapCategory(bucket.gaapCategory || 'operating');
+    setCategory(bucket.category || 'Housing');
+    setItemType(bucket.itemType || 'standalone_bill');
     setBudgetedAmount(bucket.budgetedAmount || '');
+    setDueDate(bucket.dueDate || '');
+    setGracePeriodDays(bucket.gracePeriodDays || 0);
+    setScheduledPaymentDate(bucket.scheduledPaymentDate || '');
     setIsModalOpen(true);
   };
 
@@ -57,9 +102,14 @@ export const BudgetView = () => {
     const record = {
       ...(editingBucket ? { id: editingBucket.id } : {}),
       name,
-      gaapCategory,
+      category,
+      itemType,
       budgetedAmount: Number(budgetedAmount),
-      actualSpend: 0,
+      dueDate,
+      gracePeriodDays: Number(gracePeriodDays || 0),
+      scheduledPaymentDate,
+      isPaid: editingBucket ? Boolean(editingBucket.isPaid) : false,
+      sortOrder: editingBucket ? (editingBucket.sortOrder ?? 0) : buckets.length,
       budgetId: activeBudgetId
     };
 
@@ -74,8 +124,8 @@ export const BudgetView = () => {
 
   const getMonthLabel = (yearMonthStr) => {
     const [y, m] = yearMonthStr.split('-').map(Number);
-    const date = new Date(y, m - 1, 1);
-    return date.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+    const dateObj = new Date(y, m - 1, 1);
+    return dateObj.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
   };
 
   return (
@@ -84,12 +134,12 @@ export const BudgetView = () => {
         <div>
           <h2 style={{ fontSize: '1.75rem', marginBottom: '0.25rem' }}>Monthly Budget Planner</h2>
           <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
-            Set monthly targets for everyday living, debt payments, and savings ({getMonthLabel(selectedMonth)}).
+            Rearrange categories, manage stand-alone bills with grace periods, and track running totals ({getMonthLabel(selectedMonth)}).
           </p>
         </div>
         <button className="btn btn-primary" onClick={handleOpenModal}>
           <Plus size={18} />
-          <span>Add Budget Category</span>
+          <span>Add Budget Item</span>
         </button>
       </div>
 
@@ -138,7 +188,7 @@ export const BudgetView = () => {
         </div>
       </div>
 
-      {/* Income vs Allotted Budget Health Visual Meter */}
+      {/* Income Allocation Meter */}
       <div className="glass-card" style={{ padding: '1rem 1.5rem' }}>
         <div className="flex justify-between align-center mb-2" style={{ fontSize: '0.85rem', fontWeight: 600 }}>
           <span className="flex align-center gap-2">
@@ -160,52 +210,164 @@ export const BudgetView = () => {
       </div>
 
       <div className="dashboard-grid">
-        {/* Category Grouping Rollups */}
-        <div className="glass-card col-5">
-          <h3 style={{ fontSize: '1.1rem', marginBottom: '1.25rem', display: 'flex', alignCenter: true, gap: '0.5rem' }}>
-            <span>Category Spending Summary</span>
-          </h3>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-            {Object.entries(rollups).map(([key, data]) => (
-              <ProgressBar
-                key={key}
-                label={data.label}
-                value={data.actual}
-                max={data.budgeted > 0 ? data.budgeted : 1}
-              />
-            ))}
+        {/* Budget Summary & Category Spending Summary Rollups */}
+        <div className="glass-card col-12" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '1.5rem', padding: 0, background: 'none', border: 'none' }}>
+          
+          {/* Budget Summary */}
+          <div className="glass-card">
+            <h3 style={{ fontSize: '1.1rem', marginBottom: '1.25rem', display: 'flex', alignCenter: true, gap: '0.5rem' }}>
+              <Tag size={18} className="text-primary-color" />
+              <span>Budget Summary</span>
+            </h3>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+              {Object.keys(rollups).length === 0 ? (
+                <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>No categories added.</span>
+              ) : (
+                Object.entries(rollups).map(([catName, data]) => (
+                  <ProgressBar
+                    key={catName}
+                    label={`${catName} (Target)`}
+                    value={data.budgeted}
+                    max={totalBudgeted > 0 ? totalBudgeted : 1}
+                    colorType="primary"
+                  />
+                ))
+              )}
+            </div>
           </div>
+
+          {/* Category Spending Summary */}
+          <div className="glass-card">
+            <h3 style={{ fontSize: '1.1rem', marginBottom: '1.25rem', display: 'flex', alignCenter: true, gap: '0.5rem' }}>
+              <DollarSign size={18} className="text-accent" />
+              <span>Category Spending Summary</span>
+            </h3>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+              {Object.keys(rollups).length === 0 ? (
+                <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>No categories added.</span>
+              ) : (
+                Object.entries(rollups).map(([catName, data]) => (
+                  <ProgressBar
+                    key={catName}
+                    label={`${catName} (Spent vs Budget)`}
+                    value={data.actual}
+                    max={data.budgeted > 0 ? data.budgeted : 1}
+                  />
+                ))
+              )}
+            </div>
+          </div>
+
         </div>
 
-        {/* Individual Budget Categories Column */}
-        <div className="glass-card col-7">
-          <h3 style={{ fontSize: '1.1rem', marginBottom: '1.25rem' }}>Individual Budget Items</h3>
+        {/* Individual Budget Categories / Items Column */}
+        <div className="glass-card col-12">
+          <h3 style={{ fontSize: '1.1rem', marginBottom: '1.25rem' }}>Budget Items & Bills</h3>
           <div className="flex flex-col gap-3">
-            {buckets.length === 0 ? (
+            {sortedBuckets.length === 0 ? (
               <div style={{ textAlign: 'center', padding: '3rem', color: 'var(--text-secondary)', fontSize: '0.85rem' }}>
-                No budget categories created. Click "Add Budget Category" to start.
+                No budget items created. Click "Add Budget Item" to start.
               </div>
             ) : (
-              buckets.map(b => {
+              sortedBuckets.map((b, idx) => {
                 const spent = spendMap[b.id] || 0;
                 const isOver = spent > b.budgetedAmount;
+                const isBill = b.itemType === 'standalone_bill';
+
                 return (
-                  <div key={b.id} style={{ 
-                    padding: '1rem', 
-                    backgroundColor: 'var(--bg-tertiary)', 
-                    borderRadius: '8px', 
-                    border: `1px solid ${isOver ? 'var(--danger)' : 'var(--border-color)'}`,
-                    position: 'relative'
-                  }}>
-                    <div className="flex align-center gap-2 mb-1">
-                      {isOver ? (
-                        <AlertTriangle size={16} className="text-danger" />
-                      ) : (
-                        <CheckCircle size={16} className="text-accent" />
-                      )}
-                      <span style={{ fontWeight: 600, fontSize: '0.9rem' }}>{b.name}</span>
-                      <span className="badge badge-pending" style={{ fontSize: '0.65rem' }}>{b.gaapCategory}</span>
+                  <div 
+                    key={b.id} 
+                    draggable
+                    onDragStart={(e) => {
+                      setDraggedItemId(b.id);
+                      e.dataTransfer.effectAllowed = 'move';
+                    }}
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      e.dataTransfer.dropEffect = 'move';
+                    }}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      if (draggedItemId && draggedItemId !== b.id) {
+                        moveBucket(draggedItemId, b.id);
+                      }
+                      setDraggedItemId(null);
+                    }}
+                    onDragEnd={() => setDraggedItemId(null)}
+                    style={{ 
+                      padding: '1rem', 
+                      backgroundColor: 'var(--bg-tertiary)', 
+                      borderRadius: '8px', 
+                      border: `1px solid ${isOver ? 'var(--danger)' : 'var(--border-color)'}`,
+                      position: 'relative',
+                      cursor: 'grab',
+                      opacity: draggedItemId === b.id ? 0.5 : 1
+                    }}
+                  >
+                    <div className="flex align-center justify-between mb-1" style={{ paddingRight: '5.5rem' }}>
+                      <div className="flex align-center gap-2" style={{ flexWrap: 'wrap' }}>
+
+                        {isOver ? (
+                          <AlertTriangle size={16} className="text-danger" />
+                        ) : (
+                          <CheckCircle size={16} className="text-accent" />
+                        )}
+                        <span style={{ fontWeight: 600, fontSize: '0.92rem', marginRight: '0.5rem' }}>{b.name}</span>
+                        <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                          {b.category || 'General'} • {isBill ? 'Bill' : 'Variable'}
+                        </span>
+                      </div>
                     </div>
+
+                    {/* Bill Meta Data: Due Date, Grace Period, Scheduled Payment Date, Flag as Paid */}
+                    {isBill && (
+                      <div className="flex align-center justify-between gap-2 my-2" style={{ 
+                        backgroundColor: 'rgba(0,0,0,0.15)', 
+                        padding: '0.5rem 0.75rem', 
+                        borderRadius: '6px',
+                        fontSize: '0.75rem'
+                      }}>
+                        <div className="flex align-center gap-3" style={{ flexWrap: 'wrap' }}>
+                          {b.dueDate && (
+                            <span className="flex align-center gap-1 text-muted">
+                              <Calendar size={13} /> Due: <strong>{b.dueDate}</strong>
+                            </span>
+                          )}
+                          {Boolean(b.gracePeriodDays) && (
+                            <span className="flex align-center gap-1 text-muted">
+                              <Clock size={13} /> Grace: <strong>{b.gracePeriodDays} days</strong>
+                            </span>
+                          )}
+                          {b.scheduledPaymentDate && (
+                            <span className="flex align-center gap-1 text-muted">
+                              <Calendar size={13} className="text-accent" /> Scheduled: <strong>{b.scheduledPaymentDate}</strong>
+                            </span>
+                          )}
+                        </div>
+
+                        <button 
+                          className={`btn ${b.isPaid ? 'btn-success' : 'btn-outline'}`}
+                          onClick={() => toggleBillPaidStatus(b.id)}
+                          style={{ padding: '0.25rem 0.6rem', fontSize: '0.72rem' }}
+                        >
+                          {b.isPaid ? (
+                            <>
+                              <Check size={13} />
+                              <span>Paid ✓</span>
+                            </>
+                          ) : (
+                            <span>Flag as Paid</span>
+                          )}
+                        </button>
+                      </div>
+                    )}
+
+                    {/* Variable Spend History Total Notice */}
+                    {!isBill && (
+                      <div className="my-1" style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                        Running total from transaction history: <strong>{formatCurrency(spent)}</strong> of {formatCurrency(b.budgetedAmount)}
+                      </div>
+                    )}
 
                     <ProgressBar
                       value={spent}
@@ -213,6 +375,7 @@ export const BudgetView = () => {
                       colorType={isOver ? 'danger' : 'accent'}
                     />
 
+                    {/* Card Edit & Delete Actions */}
                     <div style={{ position: 'absolute', top: '0.75rem', right: '0.75rem', display: 'flex', gap: '0.25rem' }}>
                       <button
                         className="modal-close"
@@ -245,49 +408,111 @@ export const BudgetView = () => {
       <Modal
         isOpen={isModalOpen}
         onClose={() => { setIsModalOpen(false); resetForm(); }}
-        title={editingBucket ? "Edit Budget Category" : "Add Budget Category"}
+        title={editingBucket ? "Edit Budget Item" : "Add Budget Item"}
       >
         <form onSubmit={handleSave}>
           <div className="form-group">
-            <label className="form-label">Category Name</label>
+            <label className="form-label">Item / Bill Name</label>
             <input
               type="text"
               className="form-input"
-              placeholder="e.g. Weekly Organic Groceries, Electric Bill"
+              placeholder="e.g. Electric & Power Bill, Weekly Groceries"
               value={name}
               onChange={(e) => setName(e.target.value)}
               required
             />
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '1rem', marginBottom: '1.5rem' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '1rem', marginBottom: '1rem' }}>
             <div className="form-group" style={{ marginBottom: 0 }}>
-              <label className="form-label">Monthly Target ($)</label>
-              <input
-                type="number"
-                className="form-input"
-                placeholder="Target ($)"
-                value={budgetedAmount}
-                onChange={(e) => setBudgetedAmount(e.target.value)}
-                required
-              />
+              <label className="form-label">Budget Category</label>
+              <select
+                className="form-select"
+                value={category}
+                onChange={(e) => setCategory(e.target.value)}
+              >
+                {CATEGORY_SUGGESTIONS.map(cat => (
+                  <option key={cat} value={cat}>{cat}</option>
+                ))}
+              </select>
             </div>
 
             <div className="form-group" style={{ marginBottom: 0 }}>
-              <label className="form-label">Category Type</label>
+              <label className="form-label">Item Structure</label>
               <select
                 className="form-select"
-                value={gaapCategory}
-                onChange={(e) => setGaapCategory(e.target.value)}
+                value={itemType}
+                onChange={(e) => setItemType(e.target.value)}
               >
-                <option value="operating">Everyday Living & Bills</option>
-                <option value="capex">Savings & Future Goals</option>
-                <option value="debt">Debt & Loan Payments</option>
-                <option value="cogs">Work & Side-Hustle</option>
-                <option value="tax">Taxes & Withholdings</option>
+                <option value="standalone_bill">Stand-alone Bill (Scheduled Due Date)</option>
+                <option value="variable_spend">Variable Spend (Groceries, Fuel, Misc)</option>
               </select>
             </div>
           </div>
+
+          <div className="form-group">
+            <label className="form-label">Monthly Target Amount ($)</label>
+            <input
+              type="number"
+              className="form-input"
+              placeholder="0.00"
+              value={budgetedAmount}
+              onChange={(e) => setBudgetedAmount(e.target.value)}
+              required
+            />
+          </div>
+
+          {/* Conditional Bill Due Date & Grace Period Options */}
+          {itemType === 'standalone_bill' && (
+            <div style={{ 
+              backgroundColor: 'var(--bg-tertiary)', 
+              padding: '1rem', 
+              borderRadius: '8px', 
+              border: '1px solid var(--border-color)',
+              marginBottom: '1.5rem',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '0.75rem'
+            }}>
+              <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--accent)' }}>
+                Stand-Alone Bill Parameters
+              </span>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.75rem' }}>
+                <div className="form-group" style={{ marginBottom: 0 }}>
+                  <label className="form-label" style={{ fontSize: '0.75rem' }}>Due Date</label>
+                  <input
+                    type="text"
+                    className="form-input"
+                    placeholder="e.g. 15th of month"
+                    value={dueDate}
+                    onChange={(e) => setDueDate(e.target.value)}
+                  />
+                </div>
+
+                <div className="form-group" style={{ marginBottom: 0 }}>
+                  <label className="form-label" style={{ fontSize: '0.75rem' }}>Grace Period (Days)</label>
+                  <input
+                    type="number"
+                    className="form-input"
+                    placeholder="e.g. 3"
+                    value={gracePeriodDays}
+                    onChange={(e) => setGracePeriodDays(e.target.value)}
+                  />
+                </div>
+
+                <div className="form-group" style={{ marginBottom: 0 }}>
+                  <label className="form-label" style={{ fontSize: '0.75rem' }}>Scheduled Payment</label>
+                  <input
+                    type="date"
+                    className="form-input"
+                    value={scheduledPaymentDate}
+                    onChange={(e) => setScheduledPaymentDate(e.target.value)}
+                  />
+                </div>
+              </div>
+            </div>
+          )}
 
           <div className="flex justify-end gap-2">
             <button type="button" className="btn btn-secondary" onClick={() => { setIsModalOpen(false); resetForm(); }}>
@@ -302,3 +527,4 @@ export const BudgetView = () => {
     </div>
   );
 };
+

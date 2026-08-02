@@ -128,7 +128,12 @@ export const SavingsView = () => {
 
   // Calculate monthly living expenses to gauge 1-month & 3-month emergency fund targets
   const monthlyLivingBudget = buckets
-    .filter(b => b.gaapCategory === 'operating' || b.gaapCategory === 'debt')
+    .filter(b => b.itemType === 'standalone_bill' || 
+                 b.category === 'Housing' || 
+                 b.category === 'Utilities' || 
+                 b.category === 'Groceries' || 
+                 b.category === 'Loans' || 
+                 b.category === 'Credit Cards')
     .reduce((sum, b) => sum + Number(b.budgetedAmount || 0), 2000);
 
   const emergencyFund = savingsGoals.find(g => g.category === 'emergency');

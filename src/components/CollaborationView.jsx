@@ -17,7 +17,7 @@ export const CollaborationView = () => {
 
   const getInviteLink = () => {
     const budgetId = activeBudget ? activeBudget.id : activeBudgetId;
-    return `https://aegis-budget.web.app/invite?budget=${encodeURIComponent(budgetId)}&role=${encodeURIComponent(inviteRole)}`;
+    return `https://budget-trail.web.app/invite?budget=${encodeURIComponent(budgetId)}&role=${encodeURIComponent(inviteRole)}`;
   };
 
   const handleCopyLink = () => {
@@ -104,7 +104,7 @@ export const CollaborationView = () => {
                   <span style={{ fontSize: '0.85rem', fontWeight: 600, display: 'block' }}>
                     {currentUser?.displayName || 'Owner Account'} (Owner)
                   </span>
-                  <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>{currentUser?.email || 'alpha@aegis.com'}</span>
+                  <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>{currentUser?.email || 'alpha@budgettrail.com'}</span>
                 </div>
                 <span className="badge badge-success">Full Access</span>
               </div>

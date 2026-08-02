@@ -9,8 +9,15 @@ import {
   Check, 
   Shield, 
   Palette,
-  Maximize2
+  Maximize2,
+  Database,
+  DownloadCloud,
+  Trash2,
+  ShieldAlert
 } from 'lucide-react';
+
+import { Modal } from './Modal';
+import { PrivacyPolicy } from './PrivacyPolicy';
 
 export const SettingsView = () => {
   const { 
@@ -23,8 +30,47 @@ export const SettingsView = () => {
     fontSize, 
     setFontSize, 
     reducedMotion, 
-    setReducedMotion 
+    setReducedMotion,
+    addToast
   } = useApp();
+
+  const [isPrivacyModalOpen, setIsPrivacyModalOpen] = React.useState(false);
+
+  const handleExportData = () => {
+    try {
+      const getVal = (key) => localStorage.getItem(`budget_trail_${key}`) || localStorage.getItem(`aegis_${key}`);
+      const data = {
+        users: getVal('users'),
+        budgets: getVal('budgets'),
+        buckets: getVal('buckets'),
+        transactions: getVal('transactions'),
+        income_sources: getVal('income_sources'),
+        savings_goals: getVal('savings_goals'),
+      };
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `budget-trail-export-${new Date().toISOString().split('T')[0]}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      addToast('Data exported successfully.', 'success');
+    } catch (err) {
+      addToast('Failed to export data.', 'error');
+    }
+  };
+
+  const handleClearData = () => {
+    if (window.confirm('Are you sure you want to delete all local budget data? This cannot be undone.')) {
+      ['budgets', 'buckets', 'transactions', 'income_sources', 'savings_goals', 'users'].forEach(key => {
+        localStorage.removeItem(`budget_trail_${key}`);
+        localStorage.removeItem(`aegis_${key}`);
+      });
+      addToast('Local data cleared. Please refresh the page.', 'success');
+    }
+  };
 
   const themes = [
     { id: 'dark', label: 'Dark Mode', description: 'Sleek dark theme for easy low-light viewing', icon: Moon },
@@ -258,7 +304,54 @@ export const SettingsView = () => {
             </div>
           </div>
         </div>
+
+        {/* Privacy & Data Management */}
+        <div className="glass-card col-12 flex flex-col justify-between">
+          <div>
+            <h3 style={{ fontSize: '1.1rem', marginBottom: '1rem', display: 'flex', alignCenter: true, gap: '0.5rem' }}>
+              <Database size={20} className="text-danger" />
+              <span>Data Management & Privacy</span>
+            </h3>
+            <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: '1.5rem' }}>
+              Control your data. Export your records or clear local storage. To comply with privacy standards, zero PII is required.
+            </p>
+
+            <div className="flex gap-4 flex-wrap">
+              <button className="btn btn-secondary" onClick={handleExportData}>
+                <DownloadCloud size={16} />
+                Export My Data
+              </button>
+              
+              <button className="btn btn-secondary" onClick={() => setIsPrivacyModalOpen(true)}>
+                <ShieldAlert size={16} />
+                View Privacy Policy
+              </button>
+
+              <div style={{ flexGrow: 1 }}></div>
+
+              <button className="btn btn-danger" onClick={handleClearData}>
+                <Trash2 size={16} />
+                Clear Local Data
+              </button>
+            </div>
+          </div>
+        </div>
+
       </div>
+
+      <Modal 
+        isOpen={isPrivacyModalOpen} 
+        onClose={() => setIsPrivacyModalOpen(false)}
+        title="Privacy Policy"
+      >
+        <PrivacyPolicy />
+        <div className="flex justify-end mt-4">
+          <button className="btn btn-primary" onClick={() => setIsPrivacyModalOpen(false)}>
+            I Understand
+          </button>
+        </div>
+      </Modal>
+
     </div>
   );
 };

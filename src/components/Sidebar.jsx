@@ -7,7 +7,7 @@ import {
   Receipt, 
   PiggyBank, 
   Users, 
-  Shield, 
+  Compass, 
   LogOut,
   Settings
 } from 'lucide-react';
@@ -30,9 +30,9 @@ export const Sidebar = ({ activeTab, setActiveTab }) => {
       <aside className="sidebar">
         <div className="sidebar-header">
           <div className="brand-logo">
-            <Shield size={28} strokeWidth={2.5} />
+            <Compass size={28} strokeWidth={2.5} />
           </div>
-          <span className="brand-name">Aegis Budget</span>
+          <span className="brand-name">Budget Trail</span>
         </div>
 
         <nav style={{ flex: 1 }}>

@@ -16,12 +16,20 @@ export const AppProvider = ({ children }) => {
   // Selected Month for Filtering (YYYY-MM)
   const [selectedMonth, setSelectedMonth] = useState(new Date().toISOString().substring(0, 7));
 
+  // Helper to read localStorage with fallback
+  const getStoredItem = (key, defaultVal) => {
+    const val = localStorage.getItem(key);
+    if (val !== null) return val;
+    const legacyVal = localStorage.getItem(key.replace('budget_trail_', 'aegis_'));
+    return legacyVal !== null ? legacyVal : defaultVal;
+  };
+
   // --- ACCESSIBILITY & THEME ENGINE STATE ---
-  const [theme, setThemeState] = useState(() => localStorage.getItem('aegis_theme') || 'dark');
-  const [colorBlindMode, setColorBlindModeState] = useState(() => localStorage.getItem('aegis_colorblind') || 'none');
-  const [dyslexicFont, setDyslexicFontState] = useState(() => localStorage.getItem('aegis_dyslexic') === 'true');
-  const [fontSize, setFontSizeState] = useState(() => localStorage.getItem('aegis_fontsize') || 'normal');
-  const [reducedMotion, setReducedMotionState] = useState(() => localStorage.getItem('aegis_reduced_motion') === 'true');
+  const [theme, setThemeState] = useState(() => getStoredItem('budget_trail_theme', 'dark'));
+  const [colorBlindMode, setColorBlindModeState] = useState(() => getStoredItem('budget_trail_colorblind', 'none'));
+  const [dyslexicFont, setDyslexicFontState] = useState(() => getStoredItem('budget_trail_dyslexic', 'false') === 'true');
+  const [fontSize, setFontSizeState] = useState(() => getStoredItem('budget_trail_fontsize', 'normal'));
+  const [reducedMotion, setReducedMotionState] = useState(() => getStoredItem('budget_trail_reduced_motion', 'false') === 'true');
 
   // Apply root document attributes whenever accessibility settings change
   useEffect(() => {
@@ -34,38 +42,38 @@ export const AppProvider = ({ children }) => {
 
   const setTheme = (val) => {
     setThemeState(val);
-    localStorage.setItem('aegis_theme', val);
+    localStorage.setItem('budget_trail_theme', val);
     addToast(`Theme set to ${val}`, "info");
   };
 
   const setColorBlindMode = (val) => {
     setColorBlindModeState(val);
-    localStorage.setItem('aegis_colorblind', val);
+    localStorage.setItem('budget_trail_colorblind', val);
     addToast(`Color mode updated (${val})`, "info");
   };
 
   const setDyslexicFont = (val) => {
     setDyslexicFontState(val);
-    localStorage.setItem('aegis_dyslexic', val ? 'true' : 'false');
+    localStorage.setItem('budget_trail_dyslexic', val ? 'true' : 'false');
     addToast(val ? "Dyslexia font enabled" : "Standard font enabled", "info");
   };
 
   const setFontSize = (val) => {
     setFontSizeState(val);
-    localStorage.setItem('aegis_fontsize', val);
+    localStorage.setItem('budget_trail_fontsize', val);
     addToast(`Text scale set to ${val}`, "info");
   };
 
   const setReducedMotion = (val) => {
     setReducedMotionState(val);
-    localStorage.setItem('aegis_reduced_motion', val ? 'true' : 'false');
+    localStorage.setItem('budget_trail_reduced_motion', val ? 'true' : 'false');
     addToast(val ? "Reduced motion safety enabled" : "Standard animations enabled", "info");
   };
 
   // Configurable Starting Account Balances
   const [startingBalances, setStartingBalances] = useState(() => {
     try {
-      const saved = localStorage.getItem('aegis_starting_balances');
+      const saved = getStoredItem('budget_trail_starting_balances', null);
       return saved ? JSON.parse(saved) : { checking: 5000, creditCard: -800, cash: 350, savings: 3500 };
     } catch {
       return { checking: 5000, creditCard: -800, cash: 350, savings: 3500 };
@@ -96,7 +104,7 @@ export const AppProvider = ({ children }) => {
   const updateStartingBalances = (newBalances) => {
     setStartingBalances(newBalances);
     try {
-      localStorage.setItem('aegis_starting_balances', JSON.stringify(newBalances));
+      localStorage.setItem('budget_trail_starting_balances', JSON.stringify(newBalances));
       addToast("Starting account balances updated", "success");
     } catch (e) {
       console.error("Failed to save starting balances:", e);
@@ -226,7 +234,7 @@ export const AppProvider = ({ children }) => {
         addToast("Logged in successfully (offline local mode)", "success");
       } else {
         await signInWithEmailAndPassword(auth, email, password);
-        addToast("Logged in to Aegis Cloud", "success");
+        addToast("Logged in to Budget Trail Cloud", "success");
       }
     } catch (error) {
       addToast(error.message, "error");
@@ -243,7 +251,7 @@ export const AppProvider = ({ children }) => {
       addToast("Logged out of offline profile", "info");
     } else {
       await signOut(auth);
-      addToast("Logged out of Aegis Cloud", "info");
+      addToast("Logged out of Budget Trail Cloud", "info");
     }
   };
 
@@ -370,25 +378,67 @@ export const AppProvider = ({ children }) => {
     return map;
   };
 
-  const getGaapRollups = (targetMonth = selectedMonth) => {
+  const getCategoryRollups = (targetMonth = selectedMonth) => {
     const spendMap = getBucketSpend(targetMonth);
-    const rollups = {
-      operating: { budgeted: 0, actual: 0, label: 'Everyday Living & Bills' },
-      capex: { budgeted: 0, actual: 0, label: 'Savings & Future Goals' },
-      debt: { budgeted: 0, actual: 0, label: 'Debt & Loan Payments' },
-      cogs: { budgeted: 0, actual: 0, label: 'Work & Side-Hustle' },
-      tax: { budgeted: 0, actual: 0, label: 'Taxes & Withholdings' }
-    };
+    const rollups = {};
 
     buckets.forEach(b => {
-      const cat = b.gaapCategory || 'operating';
-      if (rollups[cat]) {
-        rollups[cat].budgeted += Number(b.budgetedAmount || 0);
-        rollups[cat].actual += Number(spendMap[b.id] || 0);
+      const cat = b.category || 'Other';
+      if (!rollups[cat]) {
+        rollups[cat] = { budgeted: 0, actual: 0, label: cat };
       }
+      rollups[cat].budgeted += Number(b.budgetedAmount || 0);
+      rollups[cat].actual += Number(spendMap[b.id] || 0);
     });
 
     return rollups;
+  };
+
+  const reorderBuckets = async (bucketId, direction) => {
+    const sorted = [...buckets].sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
+    const index = sorted.findIndex(b => b.id === bucketId);
+    if (index < 0) return;
+    const targetIndex = direction === 'up' ? index - 1 : index + 1;
+    if (targetIndex < 0 || targetIndex >= sorted.length) return;
+
+    const temp = sorted[index];
+    sorted[index] = sorted[targetIndex];
+    sorted[targetIndex] = temp;
+
+    const updatedList = sorted.map((item, idx) => ({ ...item, sortOrder: idx }));
+    setBuckets(updatedList);
+
+    for (const item of updatedList) {
+      await saveRecord('buckets', item);
+    }
+  };
+
+  const moveBucket = async (draggedId, targetId) => {
+    if (draggedId === targetId) return;
+    const sorted = [...buckets].sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
+    const draggedIndex = sorted.findIndex(b => b.id === draggedId);
+    const targetIndex = sorted.findIndex(b => b.id === targetId);
+    
+    if (draggedIndex < 0 || targetIndex < 0) return;
+
+    const itemToMove = sorted.splice(draggedIndex, 1)[0];
+    sorted.splice(targetIndex, 0, itemToMove);
+
+    const updatedList = sorted.map((item, idx) => ({ ...item, sortOrder: idx }));
+    setBuckets(updatedList);
+
+    for (const item of updatedList) {
+      await saveRecord('buckets', item);
+    }
+  };
+
+  const toggleBillPaidStatus = async (bucketId) => {
+    const target = buckets.find(b => b.id === bucketId);
+    if (!target) return;
+    const newPaidState = !target.isPaid;
+    const updated = { ...target, isPaid: newPaidState };
+    await saveRecord('buckets', updated);
+    addToast(`${target.name} marked as ${newPaidState ? 'Paid' : 'Unpaid'}`, "success");
   };
 
   const getNormalizedMonthlyIncome = () => {
@@ -429,7 +479,9 @@ export const AppProvider = ({ children }) => {
     const spendMap = getBucketSpend();
 
     buckets.forEach(b => {
-      const isObligation = b.gaapCategory === 'debt' || 
+      const isObligation = b.itemType === 'standalone_bill' || 
+                           b.category === 'Loans' || 
+                           b.category === 'Credit Cards' ||
                            b.name.toLowerCase().includes('rent') || 
                            b.name.toLowerCase().includes('mortgage') || 
                            b.name.toLowerCase().includes('utilities');
@@ -483,7 +535,10 @@ export const AppProvider = ({ children }) => {
       deleteRecord,
       getAccountBalances,
       getBucketSpend,
-      getGaapRollups,
+      getCategoryRollups,
+      reorderBuckets,
+      moveBucket,
+      toggleBillPaidStatus,
       getNormalizedMonthlyIncome,
       getSafeToSpend,
       addToast,

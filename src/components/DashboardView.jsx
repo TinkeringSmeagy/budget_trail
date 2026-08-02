@@ -83,7 +83,9 @@ export const DashboardView = () => {
 
   // Critical upcoming bills due in selected month
   const upcomingBills = buckets.filter(b => {
-    const isObligation = b.gaapCategory === 'debt' || 
+    const isObligation = b.itemType === 'standalone_bill' || 
+                         b.category === 'Loans' || 
+                         b.category === 'Credit Cards' ||
                          b.name.toLowerCase().includes('rent') || 
                          b.name.toLowerCase().includes('mortgage') || 
                          b.name.toLowerCase().includes('utilities');
@@ -374,7 +376,7 @@ export const DashboardView = () => {
                 <CreditCard size={18} className="text-danger" />
                 <div>
                   <span style={{ fontSize: '0.85rem', fontWeight: 600, display: 'block' }}>Credit Card Balance</span>
-                  <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>Revolving card debt</span>
+                  <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>Revolving card balance</span>
                 </div>
               </div>
               <span style={{ 
@@ -451,11 +453,11 @@ export const DashboardView = () => {
               />
             </div>
             <div className="form-group">
-              <label className="form-label">Credit Card Debt ($)</label>
+              <label className="form-label">Credit Card Balance ($)</label>
               <input
                 type="number"
                 className="form-input"
-                placeholder="-800 (negative for debt)"
+                placeholder="-800 (negative for balance)"
                 value={initCreditCard}
                 onChange={(e) => setInitCreditCard(e.target.value)}
                 required

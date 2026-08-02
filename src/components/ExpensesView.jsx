@@ -39,7 +39,8 @@ export const ExpensesView = () => {
   const [amount, setAmount] = useState('');
   const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
   const [type, setType] = useState('expense');
-  const [status, setStatus] = useState('cleared');
+  const [status, setStatus] = useState('Posted');
+  const [postedDate, setPostedDate] = useState(new Date().toISOString().split('T')[0]);
   const [paymentMethod, setPaymentMethod] = useState('Checking');
   const [budgetId, setBudgetId] = useState('');
   const [isLiabilityPayment, setIsLiabilityPayment] = useState(false);
@@ -67,7 +68,8 @@ export const ExpensesView = () => {
     setAmount('');
     setDate(new Date().toISOString().split('T')[0]);
     setType('expense');
-    setStatus('cleared');
+    setStatus('Posted');
+    setPostedDate(new Date().toISOString().split('T')[0]);
     setPaymentMethod('Checking');
     setBudgetId('');
     setIsLiabilityPayment(false);
@@ -79,7 +81,8 @@ export const ExpensesView = () => {
     setAmount(tx.amount || '');
     setDate(tx.date || new Date().toISOString().split('T')[0]);
     setType(tx.type || 'expense');
-    setStatus(tx.status || 'cleared');
+    setStatus(tx.status || 'Posted');
+    setPostedDate(tx.postedDate || tx.date || new Date().toISOString().split('T')[0]);
     setPaymentMethod(tx.paymentMethod || 'Checking');
     setBudgetId(tx.budgetId || '');
     setIsLiabilityPayment(Boolean(tx.isLiabilityPayment));
@@ -231,7 +234,8 @@ export const ExpensesView = () => {
       amount: Number(ocrAmount),
       date: ocrDate,
       type: 'expense',
-      status: 'cleared',
+      status: 'Posted',
+      postedDate: ocrDate,
       paymentMethod: 'Checking',
       budgetId: ocrBudgetId || null,
       category: matchedBucket ? matchedBucket.name : 'Scanned Expense',
@@ -258,6 +262,7 @@ export const ExpensesView = () => {
       date,
       type,
       status,
+      postedDate: status === 'Posted' ? (postedDate || date) : null,
       paymentMethod,
       budgetId: budgetId || null,
       category: matchedBucket ? matchedBucket.name : type === 'income' ? 'Revenue' : 'General Spend',
@@ -282,7 +287,7 @@ export const ExpensesView = () => {
         <div>
           <h2 style={{ fontSize: '1.75rem', marginBottom: '0.25rem' }}>Transactions & Receipts</h2>
           <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
-            Record everyday purchases, scan paper receipts with OCR, or track debt payments.
+            Record everyday purchases, scan paper receipts with OCR, or track loan/card payments.
           </p>
         </div>
         
@@ -403,17 +408,27 @@ export const ExpensesView = () => {
                         </span>
                       </td>
                       <td>
-                        <span style={{ display: 'flex', alignCenter: true, gap: '0.25rem', fontSize: '0.8rem' }}>
-                          {t.status === 'cleared' ? (
-                            <>
+                        <span style={{ display: 'flex', flexDirection: 'column', gap: '2px', fontSize: '0.8rem' }}>
+                          {t.status === 'Posted' || t.status === 'cleared' ? (
+                            <span className="flex align-center gap-1 text-success">
                               <CheckCircle size={14} className="text-accent" />
-                              <span className="text-success">Cleared</span>
-                            </>
+                              <span>Posted</span>
+                            </span>
+                          ) : t.status === 'Scheduled' ? (
+                            <span className="flex align-center gap-1 text-primary-color">
+                              <Clock size={14} className="text-primary-color" />
+                              <span>Scheduled</span>
+                            </span>
                           ) : (
-                            <>
+                            <span className="flex align-center gap-1 text-warning">
                               <Clock size={14} className="text-warning" />
-                              <span className="text-warning">Pending</span>
-                            </>
+                              <span>Pending</span>
+                            </span>
+                          )}
+                          {(t.postedDate || (t.status === 'Posted' && t.date)) && (
+                            <span style={{ fontSize: '0.68rem', color: 'var(--text-muted)' }}>
+                              Post Date: {t.postedDate || t.date}
+                            </span>
                           )}
                         </span>
                       </td>
@@ -546,7 +561,7 @@ export const ExpensesView = () => {
               >
                 <option value="">No Budget Link</option>
                 {buckets.map(b => (
-                  <option key={b.id} value={b.id}>{b.name} ({b.gaapCategory})</option>
+                  <option key={b.id} value={b.id}>{b.name} ({b.category || 'General'})</option>
                 ))}
               </select>
             </div>
@@ -554,11 +569,26 @@ export const ExpensesView = () => {
             <div className="form-group" style={{ marginBottom: 0 }}>
               <label className="form-label">Status</label>
               <select className="form-select" value={status} onChange={(e) => setStatus(e.target.value)}>
-                <option value="cleared">Cleared / Completed</option>
-                <option value="pending">Pending</option>
+                <option value="Posted">Posted (Completed & Reconciled)</option>
+                <option value="Pending">Pending (Authorized / Processing)</option>
+                <option value="Scheduled">Scheduled (Future Bill / Auto-Pay)</option>
               </select>
             </div>
           </div>
+
+          {/* Conditional Posted Date requirement when status is Posted */}
+          {status === 'Posted' && (
+            <div className="form-group" style={{ marginTop: '1rem' }}>
+              <label className="form-label">Posted Date (Required for Statement Reconciliation)</label>
+              <input 
+                type="date" 
+                className="form-input" 
+                value={postedDate}
+                onChange={(e) => setPostedDate(e.target.value)}
+                required
+              />
+            </div>
+          )}
 
           <div className="form-group" style={{ flexDirection: 'row', alignCenter: true, gap: '0.5rem', marginBottom: '1.5rem' }}>
             <input 
@@ -569,7 +599,7 @@ export const ExpensesView = () => {
               style={{ width: '18px', height: '18px', cursor: 'pointer' }}
             />
             <label htmlFor="isLiability" style={{ fontSize: '0.85rem', cursor: 'pointer', color: 'var(--text-secondary)' }}>
-              Mark as credit card / loan payment (clears outstanding debt balance)
+              Mark as credit card / loan payment (clears outstanding balance)
             </label>
           </div>
 
@@ -659,7 +689,7 @@ export const ExpensesView = () => {
                 >
                   <option value="">Select category...</option>
                   {buckets.map(b => (
-                    <option key={b.id} value={b.id}>{b.name} ({b.gaapCategory})</option>
+                    <option key={b.id} value={b.id}>{b.name} ({b.category || 'General'})</option>
                   ))}
                 </select>
               </div>

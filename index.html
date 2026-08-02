@@ -4,13 +4,23 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/vite.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Aegis Budget - Privacy-First Budgeting & Savings</title>
+    <title>Budget Trail - Follow Your Path to Financial Independence</title>
     <!-- Google Fonts: Outfit (headings) and Inter (body) -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   </head>
   <body>
+    <noscript>
+      <div style="padding: 2rem; text-align: center; color: #ef4444; font-family: sans-serif;">
+        JavaScript is required to run Budget Trail.
+      </div>
+    </noscript>
+    <script>
+      if (window.location.protocol === 'file:') {
+        console.warn("Budget Trail should be accessed via http://localhost:5173 rather than opening index.html directly as a file.");
+      }
+    </script>
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>

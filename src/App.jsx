@@ -9,7 +9,7 @@ import { ExpensesView } from './components/ExpensesView';
 import { SavingsView } from './components/SavingsView';
 import { CollaborationView } from './components/CollaborationView';
 import { SettingsView } from './components/SettingsView';
-import { Shield, Lock, EyeOff } from 'lucide-react';
+import { Compass, Lock, EyeOff } from 'lucide-react';
 import './App.css';
 
 const AppContent = () => {
@@ -46,8 +46,8 @@ const AppContent = () => {
         fontFamily: 'var(--font-heading)'
       }}>
         <div style={{ textAlign: 'center' }}>
-          <Shield className="text-primary-color spin" size={48} style={{ marginBottom: '1rem' }} />
-          <h2 style={{ fontSize: '1.2rem', fontWeight: 500 }}>Decrypting Aegis Vault...</h2>
+          <Compass className="text-primary-color spin" size={48} style={{ marginBottom: '1rem' }} />
+          <h2 style={{ fontSize: '1.2rem', fontWeight: 500 }}>Loading Budget Trail Vault...</h2>
         </div>
       </div>
     );
@@ -74,13 +74,13 @@ const AppContent = () => {
               color: 'var(--primary)',
               marginBottom: '1rem'
             }}>
-              <Shield size={32} />
+              <Compass size={32} />
             </div>
             <h1 style={{ fontSize: '1.75rem', margin: 0, fontFamily: 'var(--font-heading)' }}>
-              Aegis Budget
+              Budget Trail
             </h1>
             <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', marginTop: '0.5rem' }}>
-              Privacy-First Budgeting & Savings Vault
+              Follow Your Path to Financial Independence
             </p>
           </div>
 
